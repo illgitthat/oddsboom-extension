@@ -1,43 +1,80 @@
 {
-  "name": "Oddsboom - Sportsbooks Tweaks",
-  "version": "1.9.1",
   "manifest_version": 3,
-  "description": "Automatically displays max bet on Draftkings, Caesars, and Betway for limited accounts. Bet is auto adjusted in betslip (not submitted) if bet exceeds limit.",
-  "web_accessible_resources": [
-    {
-      "resources": [
-        "inject_fetch.js"
-      ],
-      "matches": [
-        "https://*.williamhill.com/*",
-        "https://sportsbook.caesars.com/*",
-        "https://sportsbook.draftkings.com/*"
-      ]
-    },
-    {
-      "resources": [
-        "inject_xhr.js"
-      ],
-      "matches": [
-        "https://*.betway.com/*"
-      ]
-    }
+  "name": "Oddsboom - Prediction Market Odds Conversion + Sportsbook Tweaks",
+  "version": "2.1.0",
+  "description": "American or decimal odds, fees included, next to every price on Kalshi, Polymarket, Novig, ProphetX, Robinhood, Fanatics Markets, Crypto.com, OG and Onyx, plus sportsbook max-stake limits.",
+  "icons": {
+    "16": "icons/icon16.png",
+    "32": "icons/icon32.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_popup": "popup/popup.html",
+    "default_title": "Oddsboom"
+  },
+  "permissions": [
+    "storage"
   ],
   "content_scripts": [
     {
-      "js": [
-        "content_script.js"
+      "matches": [
+        "https://kalshi.com/*",
+        "https://*.kalshi.com/*",
+        "https://polymarket.us/*",
+        "https://*.polymarket.us/*",
+        "https://polymarket.com/*",
+        "https://*.polymarket.com/*",
+        "https://prophetx.co/*",
+        "https://*.prophetx.co/*",
+        "https://novig.com/*",
+        "https://*.novig.com/*",
+        "https://robinhood.com/*",
+        "https://fanaticsmarkets.com/*",
+        "https://*.fanaticsmarkets.com/*",
+        "https://web.crypto.com/*",
+        "https://og.com/*",
+        "https://*.og.com/*",
+        "https://onyxodds.com/*",
+        "https://*.onyxodds.com/*"
       ],
-      "run_at": "document_start",
+      "js": [
+        "odds/core.js",
+        "odds/sites/kalshi.js",
+        "odds/sites/novig.js",
+        "odds/sites/polymarketus.js",
+        "odds/sites/prophetx.js",
+        "odds/sites/fanatics.js",
+        "odds/sites/og.js",
+        "odds/sites/cryptocom.js",
+        "odds/content.js"
+      ],
+      "css": [
+        "odds/odds.css"
+      ],
+      "run_at": "document_idle"
+    },
+    {
       "matches": [
         "https://*.williamhill.com/*",
         "https://sportsbook.caesars.com/*",
-        "https://*.betway.com/*",
         "https://sportsbook.draftkings.com/*"
-      ]
+      ],
+      "js": [
+        "limits/fetch.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://*.betway.com/*"
+      ],
+      "js": [
+        "limits/xhr.js"
+      ],
+      "run_at": "document_start",
+      "world": "MAIN"
     }
-  ],
-  "permissions": [
-    "tabs"
   ]
 }

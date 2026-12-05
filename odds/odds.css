@@ -1,0 +1,88 @@
+[data-ob]::after,
+[data-ob-slip]::after {
+  content: attr(data-ob);
+  display: inline-block;
+  margin-left: 0.4em;
+  padding: 0.1em 0.35em;
+  border-radius: 0.35em;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-size: 0.82em;
+  font-weight: 600;
+  line-height: 1.15;
+  letter-spacing: 0;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  vertical-align: baseline;
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+/* Tight fixed-width cells: stack the odds under the price. */
+[data-ob][data-ob-stack]::after,
+html[data-ob-site="polymarketus"] .w-12 [data-ob]::after,
+html[data-ob-site="og"] button [data-ob]::after,
+html[data-ob-site="kalshi"] [data-city] [data-ob]::after {
+  display: block;
+  margin: 0.1em auto 0;
+  width: fit-content;
+  font-size: 0.72em;
+  padding: 0 0.3em;
+}
+
+/* Kalshi's Yes/No toggle slides a 50%-wide highlight, so keep both halves equal. */
+html[data-ob-site="kalshi"] div:has(> button [data-ob]) > button {
+  flex: 1 1 0;
+  padding-inline: 0.25rem;
+}
+html[data-ob-site="kalshi"] button [data-ob]::after {
+  margin-left: 0.3em;
+  padding: 0.05em 0.25em;
+}
+/* Kalshi order book: odds beside the price, spilling into the depth bar; weather pills stack. */
+html[data-ob-site="kalshi"] .w-\[44px\] [data-ob] {
+  white-space: nowrap;
+}
+html[data-ob-site="kalshi"] .w-\[44px\] [data-ob]::after {
+  display: inline-block;
+  margin: 0 0 0 0.3em;
+}
+html[data-ob-site="kalshi"] [data-city] [data-ob] {
+  flex-direction: column;
+}
+
+/* Polymarket US ticket: readout under the payout; market orders' box inside the row's padding. */
+html[data-ob-site="polymarketus"] :has(> [data-ob-slip]) {
+  height: auto;
+  align-items: baseline;
+}
+html[data-ob-site="polymarketus"] [data-ob-slip] {
+  display: block;
+  text-align: right;
+}
+html[data-ob-site="polymarketus"] .px-4 + ob-towin {
+  margin: -8px 16px 16px;
+}
+
+/* ProphetX's slip is a shrinking column: the To-win box keeps its own height. */
+html[data-ob-site="prophetx"] ob-towin {
+  flex: none;
+}
+
+/* Novig's slip price field is narrow and clips: keep the odds small and inline. */
+html[data-ob-site="novig"] [data-testid^="order-odds-input"] [data-ob]::after {
+  display: inline-block;
+  margin: 0 0 0 0.25em;
+  padding: 0 0.2em;
+  font-size: 0.7em;
+}
+
+/* Order ticket: after-fee odds and fee on their own line under the payout. */
+[data-ob-slip]::after {
+  content: attr(data-ob-slip);
+  display: block;
+  width: fit-content;
+  margin: 0.3em 0 0 auto;
+  font: 600 12px/1.3 system-ui, sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+}

@@ -1,19 +1,62 @@
-# Oddsboom - Sportsbooks Tweaks
+# Oddsboom - Prediction Market Odds Conversion + Sportsbook Tweaks
 
-This private extension makes a few tweaks to betting websites. Currently
+American odds, fees included, next to every price on prediction markets.
 
-- Adjusts stake on Caesars for limited accounts
-- Notifies of max stake on Draftkings and Betway for limited bets
+<p>
+  <img src="docs/kalshi-board.png" width="440" alt="Kalshi game cards with after-fee American odds next to each price">
+  <img src="docs/kalshi-ticket.png" width="300" alt="Kalshi ticket: $100 pays $154.71, −183 after fees, fee $2.53; to win $100 risk $182.76">
+</p>
 
-## Installation
+On an order ticket it shows the real odds and fee from the site's own payout, and **To win $** gives the stake for a target profit.
 
-- [Download the repo as a ZIP file](https://github.com/illgitthat/oddsboom-extension/archive/refs/tags/latest.zip)
-- Unzip the file to a location of your choice
-- Go to chrome://extensions
-- Enable developer mode
-- Load unpacked and select the folder you extracted to install ![install](https://github.com/illgitthat/oddsboom-extension/assets/2256474/0782fe23-2ee9-4966-b7ec-549bf772ed32)
+| | Board | Ticket |
+|---|---|---|
+| Novig | <img src="docs/novig-board.png" width="380"> | <img src="docs/novig-ticket.png" width="230"> |
+| Polymarket US | <img src="docs/polymarketus-board.png" width="380"> | <img src="docs/polymarketus-ticket.png" width="230"> |
+| ProphetX | <img src="docs/prophetx-board.png" width="380"> | <img src="docs/prophetx-ticket.png" width="230"> |
 
-## Examples:
-https://github.com/illgitthat/oddsboom-extension/assets/2256474/6b718b39-1b65-461f-833d-c7f2353bada6
+Also on Robinhood, Fanatics Markets, Crypto.com, OG, Onyx Odds and Polymarket. On DraftKings, Caesars and Betway it shows your max stake.
 
-https://github.com/illgitthat/oddsboom-extension/assets/2256474/65f42bb6-ab9a-460a-b531-377a5ce8dac4
+Display only: it never places or changes an order.
+
+## Install
+
+1. [Download oddsboom.zip](https://github.com/illgitthat/oddsboom-extension/releases/download/latest/oddsboom.zip) and unzip it.
+2. Open `chrome://extensions` and turn on **Developer mode**.
+3. Click **Load unpacked** and pick the unzipped folder.
+
+<img src="docs/install.png" width="560" alt="chrome://extensions with Developer mode on and Load unpacked highlighted">
+
+<img src="docs/popup.png" width="240" align="right" alt="Settings popup">
+
+## Settings
+
+Click the toolbar icon to pick odds formats, taker / maker / no fees, sites, and your Polymarket US and ProphetX tiers.
+
+<details>
+<summary>Fees</summary>
+
+| Venue | Taker | Maker |
+|---|---|---|
+| Kalshi | 7% × p(1−p) | 1.75% × p(1−p) on series that charge makers |
+| Polymarket US | 11 / 10 / 9 / 6.95% × p(1−p) by 30-day volume | free |
+| Novig | 3% × p(1−p) pregame, 6% live and futures, UFC winners free pregame | free |
+| ProphetX | 2% of winnings, less your tier's fees back | same |
+| Robinhood | 2¢ a contract | same |
+| Fanatics Markets | its per-contract table, up to 2¢ | same |
+| Crypto.com, OG | 7% × p(1−p) | 1.75% × p(1−p) |
+| Onyx Odds | none published | |
+
+</details>
+
+<br clear="right">
+
+## Develop
+
+```sh
+node --test
+```
+
+`odds/core.js` has the parsing, fee models and odds math. `odds/content.js` tags each price with
+`data-ob` and `odds/odds.css` draws the badge with `::after`; `odds/sites/*.js` hold each site's
+page rules and ticket readers. `limits/` reads the sportsbooks' bet responses.

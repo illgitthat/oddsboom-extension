@@ -1,0 +1,57 @@
+const OB = globalThis.Oddsboom;
+const $ = (sel) => document.querySelector(sel);
+let settings = OB.DEFAULTS;
+
+function save() {
+  chrome.storage.sync.set(settings);
+  render();
+}
+
+function render() {
+  $("#enabled").checked = settings.enabled;
+  $("#main").classList.toggle("off", !settings.enabled);
+  for (const input of document.querySelectorAll('[name="fees"]')) input.checked = input.value === settings.fees;
+  for (const input of document.querySelectorAll("[data-format]")) input.checked = settings[input.dataset.format];
+  for (const input of document.querySelectorAll("[data-site]")) input.checked = settings.sites[input.dataset.site] !== false;
+  $("#pmTier").value = settings.pmTier;
+  $("#pxTier").value = settings.pxTier;
+
+  const kalshi = OB.SITES[0];
+  const odds = OB.label({ p: 0.6, src: "cents" }, settings, kalshi, { makerFees: true });
+  $("#example").textContent = odds ? `60¢ on Kalshi → ${odds}` : "Pick a format to show odds.";
+}
+
+function build() {
+  const sites = $("#sites");
+  for (const site of OB.SITES) {
+    const chip = document.createElement("label");
+    chip.title = `Fees: ${site.feeNote}`;
+    chip.innerHTML = `<input type="checkbox" data-site="${site.id}" /><span></span>`;
+    chip.querySelector("span").textContent = site.label;
+    sites.append(chip);
+  }
+  for (const [id, tier] of Object.entries(OB.PM_TIERS)) {
+    $("#pmTier").append(new Option(`${tier.label} · ${+(tier.rate * 100).toFixed(2)}%`, id));
+  }
+  for (const [id, tier] of Object.entries(OB.PX_TIERS)) {
+    $("#pxTier").append(new Option(`${tier.label} · ${+(2 * (1 - tier.back)).toFixed(2)}%`, id));
+  }
+}
+
+document.addEventListener("change", (e) => {
+  const t = e.target;
+  if (t.id === "enabled") settings.enabled = t.checked;
+  else if (t.name === "fees") settings.fees = t.value;
+  else if (t.dataset.format) settings[t.dataset.format] = t.checked;
+  else if (t.id === "pmTier") settings.pmTier = t.value;
+  else if (t.id === "pxTier") settings.pxTier = t.value;
+  else if (t.dataset.site) settings.sites = { ...settings.sites, [t.dataset.site]: t.checked };
+  else return;
+  save();
+});
+
+build();
+chrome.storage.sync.get(null, (stored) => {
+  settings = OB.withDefaults(stored);
+  render();
+});
