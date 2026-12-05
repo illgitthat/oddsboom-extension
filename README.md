@@ -1,4 +1,4 @@
-# Oddsboom
+# Oddsboom - Prediction Market Odds Conversion + Sportsbook Tweaks
 
 American odds, fees included, next to every price on prediction markets.
 

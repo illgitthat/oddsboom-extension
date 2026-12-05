@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Oddsboom",
+  "name": "Oddsboom - Prediction Market Odds Conversion + Sportsbook Tweaks",
   "version": "2.1.0",
   "description": "American or decimal odds, fees included, next to every price on Kalshi, Polymarket, Novig, ProphetX, Robinhood, Fanatics Markets, Crypto.com, OG and Onyx, plus sportsbook max-stake limits.",
   "icons": {
