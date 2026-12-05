@@ -22,19 +22,19 @@ test("fees make the odds worse", () => {
   assert.equal(show("50¢", "kalshi"), "−107"); // 50¢ + 1.75¢ fee
   assert.equal(show("50%", "prophetx"), "−102"); // 2% of winnings
   assert.equal(show("+150", "prophetx", { ...noFees, american: false, implied: true }), "40%");
-  assert.equal(show("51%", "fanatics"), "−113"); // flat 2¢ between 20¢ and 80¢
-  assert.equal(show("16¢", "og"), "+490"); // 16¢ + 0.94¢
+  assert.equal(show("45%", "fanatics"), "+113"); // flat 2¢ between 20¢ and 80¢
+  assert.equal(show("30¢", "og"), "+218"); // 30¢ + 1.47¢
 });
 
 test("Polymarket US taker fee follows the volume tier", () => {
-  assert.equal(show("84%", "polymarketus"), "−589"); // tier 1: 11%
-  assert.equal(show("84%", "polymarketus", { ...OB.DEFAULTS, pmTier: "t4" }), "−564"); // 6.95%
+  assert.equal(show("70%", "polymarketus"), "−261"); // tier 1: 11%
+  assert.equal(show("70%", "polymarketus", { ...OB.DEFAULTS, pmTier: "t4" }), "−250"); // 6.95%
   assert.equal(show("50%", "polymarketus", maker), "+100");
 });
 
 test("Robinhood Gold halves the commission", () => {
-  assert.equal(show("16¢", "robinhood"), "+479"); // 1¢ cap + 0.27¢ exchange fee
-  assert.equal(show("16¢", "robinhood", { ...OB.DEFAULTS, rhGold: true }), "+490"); // 0.67¢ + 0.27¢
+  assert.equal(show("25¢", "robinhood"), "+279"); // 1¢ cap + 0.38¢ exchange fee
+  assert.equal(show("25¢", "robinhood", { ...OB.DEFAULTS, rhGold: true }), "+280"); // 0.94¢ + 0.38¢
 });
 
 test("maker fees only where the venue charges them", () => {
@@ -81,7 +81,8 @@ test("order tickets show the site's own after-fee odds and fee", () => {
 });
 
 test("stake to win a target profit includes the fee", () => {
-  assert.equal(OB.stakeToWin(100, site("novig"), 0.51, OB.DEFAULTS, { novig: "pre" }), 107.26);
+  // Novig live at 58%: $146.68 pays $246.68.
+  assert.equal(OB.stakeToWin(100, site("novig"), 0.58, OB.DEFAULTS, { novig: "live" }), 146.68);
   assert.equal(OB.stakeToWin(100, site("kalshi"), 0.5, noFees), 100);
   // Kalshi rounds each order's fee up to the cent: $182.75 at 63¢ pays $282.74, $182.76 pays $282.76.
   assert.equal(OB.stakeToWin(100, site("kalshi"), 0.63, OB.DEFAULTS), 182.76);

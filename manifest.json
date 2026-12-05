@@ -40,6 +40,13 @@
       ],
       "js": [
         "odds/core.js",
+        "odds/sites/kalshi.js",
+        "odds/sites/novig.js",
+        "odds/sites/polymarketus.js",
+        "odds/sites/prophetx.js",
+        "odds/sites/fanatics.js",
+        "odds/sites/og.js",
+        "odds/sites/cryptocom.js",
         "odds/content.js"
       ],
       "css": [

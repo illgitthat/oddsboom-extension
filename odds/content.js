@@ -78,106 +78,13 @@
     return AXIS_RE.test(ctx) || (!!grand && grand.childElementCount < 12 && AXIS_RE.test(grand.textContent));
   }
 
-  // --- Per-price fee context -------------------------------------------------------------
+  // --- Site modules (odds/sites/*.js) ------------------------------------------------------
 
   const DAY = 864e5;
   const cached = (key, fallback) =>
     new Promise((ok) => chrome.storage.local.get(key, (s) => ok(s[key] || fallback)));
-
-  // Kalshi charges makers only on some series; look each series up once a day.
-  const MAKER_CACHE = "kalshiMakerFees";
-  let makerFees = {}; // series -> [hasMakerFees, fetchedAt]
-  const fetching = new Set();
-  const seriesOf = new WeakMap();
-
-  function kalshiSeries(el) {
-    if (seriesOf.has(el)) return seriesOf.get(el);
-    let series = null;
-    // Nearest ancestor that links to exactly one series (a market card).
-    for (let a = el.parentElement, i = 0; a && i < 8 && !series; a = a.parentElement, i++) {
-      const found = new Set();
-      for (const link of a.querySelectorAll('a[href*="/markets/"]')) found.add(OB.kalshiSeries(link.getAttribute("href")));
-      if (found.size > 1) break;
-      if (found.size === 1) series = [...found][0];
-    }
-    series ||= OB.kalshiSeries(location.pathname);
-    seriesOf.set(el, series);
-    return series;
-  }
-
-  function kalshiMakerFees(series) {
-    if (!series) return false;
-    const hit = makerFees[series];
-    if (hit && Date.now() - hit[1] < DAY) return hit[0];
-    if (!fetching.has(series)) {
-      fetching.add(series);
-      fetch(`https://api.elections.kalshi.com/trade-api/v2/series/${series}`)
-        .then((r) => r.json())
-        .then(({ series: s }) => {
-          makerFees[series] = [/maker/.test(s.fee_type), Date.now()];
-          chrome.storage.local.set({ [MAKER_CACHE]: makerFees });
-          refresh();
-        })
-        .catch(() => {})
-        .finally(() => fetching.delete(series));
-    }
-    return hit ? hit[0] : false;
-  }
-
-  // Novig: rates from its public fee config, refreshed daily.
-  const NOVIG_CACHE = "novigRates";
-  let novigRates = OB.NOVIG_RATES;
-  async function loadNovigRates() {
-    const hit = await cached(NOVIG_CACHE, null);
-    if (hit) novigRates = hit.rates;
-    if (hit && Date.now() - hit.t < DAY) return;
-    fetch("https://api.novig.us/nbx/v1/fees/config")
-      .then((r) => r.json())
-      .then((config) => {
-        const rates = OB.novigRates(config);
-        if (!rates) return;
-        novigRates = rates;
-        chrome.storage.local.set({ [NOVIG_CACHE]: { rates, t: Date.now() } });
-        refresh();
-      })
-      .catch(() => {});
-  }
-
-  // Novig: the event's status line ("Q2 2:04" or "Today 9:35 PM") in the nearest ancestor that
-  // holds exactly one. No status anywhere above, with Yes/No outcomes, means a futures market.
-  // Cached per ancestor for 10 s.
-  const statusOf = new WeakMap();
-  function novigEvent(el) {
-    const now = Date.now();
-    let yesNo = false;
-    for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
-      let hit = statusOf.get(a);
-      if (!hit || now - hit.t > 1e4) {
-        const text = a.textContent;
-        statusOf.set(a, (hit = { t: now, v: OB.novigStatus(text), yn: text.length < 400 && /Yes.*No/s.test(text) }));
-      }
-      yesNo ||= hit.yn;
-      if (hit.v === "many") return yesNo ? "future" : "pre";
-      if (hit.v) return hit.v;
-    }
-    return "future";
-  }
-
-  const feeContext = {
-    kalshi: (el) => (settings.fees === "maker" ? { makerFees: kalshiMakerFees(kalshiSeries(el)) } : {}),
-    novig: (el) => (settings.fees === "taker" ? { novig: novigEvent(el), rates: novigRates } : {}),
-  }[site.id];
-
-  // --- Order tickets -----------------------------------------------------------------------
-
   const money = (s) => parseFloat((s || "").replace(/[$,\s]/g, ""));
 
-  // Kalshi's ticket "Odds 93% chance" already includes the fee, so it gets no badge. The payout
-  // row shows the real after-fee odds and fee from Kalshi's own stake and payout instead.
-  function kalshiTicketPrice(el) {
-    const label = el.previousElementSibling?.textContent.trim();
-    return label === "Odds" ? "" : null;
-  }
   // Each ticket on the page: its payout label (XPath) and a reader returning the row to put the
   // To-win box after, the payout element, the stake, the listed price and the price's element.
   function tickets(xpath, read) {
@@ -192,34 +99,14 @@
     }
   }
 
-  function kalshiTicket(lbl) {
-    const row = lbl.parentElement?.parentElement?.parentElement;
-    const value = row?.lastElementChild;
-    if (!value || value.childElementCount) return null;
-    const ticket = row.closest("[data-server-markup-identity]") || row.parentElement?.parentElement?.parentElement;
-    const unit = ticket?.textContent.match(/\b(Dollars|Contracts)\b/i)?.[1];
-    const priceEl = ticket?.querySelector('button[aria-pressed="true"], button[data-state="on"], button[aria-checked="true"]');
-    const price = priceEl ? OB.parse(priceEl.textContent.replace(/\s*[+\-−]\d+$/, ""))?.p : null;
-    const stake = /dollar/i.test(unit || "dollars") ? money(ticket?.querySelector("input")?.value) : NaN;
-    return { row, value, stake, price, priceEl };
-  }
-
-  // Novig's slip: "$" then the typed amount, and "Payout:" then the fee-inclusive payout.
-  function novigTicket(lbl) {
-    const row = lbl.parentElement?.parentElement;
-    const value = [...(row?.querySelectorAll("div") || [])].find((d) => !d.childElementCount && /^\$[\d,.]+$/.test(d.textContent));
-    let item = row;
-    for (let i = 0; i < 6 && item && !item.querySelector(`[${ATTR}]`); i++) item = item.parentElement;
-    const priceEl = item?.querySelector(`[${ATTR}]`);
-    const dollar = [...(item?.querySelectorAll("div") || [])].find((d) => !d.childElementCount && d.textContent === "$");
-    return {
-      row,
-      value,
-      stake: money(dollar?.parentElement?.nextElementSibling?.textContent),
-      price: priceEl ? OB.parse(priceEl.textContent, true)?.p : null,
-      priceEl,
-    };
-  }
+  // A module returns any of: ready (promise to await before the first scan), context(el) (fee
+  // context for a price), price(el, parsed) (badge text, "" for none, null for the default) and
+  // ticket() (order tickets).
+  const hooks =
+    globalThis.OddsboomSites?.[site.id]?.({
+      OB, site, ATTR, DAY, money, cached, tickets, refresh: () => refresh(), settings: () => settings,
+    }) || {};
+  const feeContext = hooks.context;
 
   // "To win $" box under a ticket: the stake that wins a target profit at the ticket's price,
   // fees included. Shadow DOM keeps the site's styles and keyboard shortcuts out.
@@ -259,14 +146,6 @@
     const out = host.shadowRoot.querySelector("output");
     out.textContent = profit > 0 ? `risk $${OB.stakeToWin(profit, site, price, settings, ctx).toFixed(2)}` : "";
   }
-
-  const hooks = {
-    kalshi: {
-      price: kalshiTicketPrice,
-      ticket: () => tickets('//span[text()="Max payout" or text()="Payout"]', kalshiTicket),
-    },
-    novig: { ticket: () => tickets('//div[text()="Payout:"]', novigTicket) },
-  }[site.id] || {};
 
   let ticketQueued = false;
   function queueTicket() {
@@ -347,10 +226,7 @@
   if (hooks.ticket) document.addEventListener("input", queueTicket, true);
 
   const load = () => chrome.storage.sync.get(null, (stored) => apply(OB.withDefaults(stored)));
-  const ready = [];
-  if (site.id === "kalshi") ready.push(cached(MAKER_CACHE, {}).then((m) => (makerFees = m)));
-  if (site.id === "novig") ready.push(loadNovigRates());
-  Promise.all(ready).then(load);
+  Promise.resolve(hooks.ready).then(load);
   chrome.storage.onChanged.addListener((_, area) => {
     if (area === "sync") load();
   });
