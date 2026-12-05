@@ -229,7 +229,13 @@
   }
 
   // Typing a stake changes an input's value, which mutations don't see.
-  if (hooks.ticket) document.addEventListener("input", queueTicket, true);
+  // Sites write the new payout into their own inputs a moment later, so look again then.
+  if (hooks.ticket) {
+    document.addEventListener("input", () => {
+      queueTicket();
+      setTimeout(queueTicket, 250);
+    }, true);
+  }
 
   const load = () => chrome.storage.sync.get(null, (stored) => apply(OB.withDefaults(stored)));
   Promise.resolve(hooks.ready).then(load);

@@ -1,53 +1,60 @@
 # Oddsboom
 
-A Chrome extension for people who bet on prediction markets and sportsbooks.
+American odds, fees included, next to every price on prediction markets.
 
-- **Odds everywhere.** Shows American (or decimal, or implied %) odds next to every price on
-  Kalshi, Polymarket US, Novig, ProphetX, Robinhood, Fanatics Markets, Crypto.com (Predict), OG,
-  Onyx Odds and Polymarket. Prices update live with the page.
-- **Fees included.** Pick taker, maker or no fees and the odds are what you actually get:
-  - Kalshi: taker 7% × p(1−p); maker 1.75% × p(1−p) only on series that charge makers
-    (looked up from Kalshi's API once a day per series).
-  - Polymarket US: taker 11%, 10%, 9% or 6.95% × p(1−p) by your 30-day volume (set it in the
-    popup); makers free.
-  - Novig: taker 3% × p(1−p) pregame, 6% live and on futures, UFC fights free pregame; makers
-    free. Rates come from Novig's public fee config, and live vs pregame from the event's status
-    line on the page.
-  - ProphetX: 2% of winnings, less your tier's fees back (set it in the popup).
-  - Robinhood: 2¢ a contract.
-  - Fanatics Markets: its published per-contract table, up to 2¢.
-  - Crypto.com and OG: taker 7% × p(1−p), maker 1.75% × p(1−p).
-  - Onyx Odds publishes no fees.
-- **Order tickets.** On Kalshi and Novig the payout shows the real after-fee odds and the fee in
-  dollars, from the site's own stake and payout. A **To win $** box under it gives the stake
-  that wins a target profit, with the site's fee rounding.
-- **Sportsbook limits.** Shows your max stake on DraftKings, Caesars and Betway, and on Caesars
-  adjusts the betslip to it (never submits).
+<p>
+  <img src="docs/kalshi-board.png" width="440" alt="Kalshi game cards with after-fee American odds next to each price">
+  <img src="docs/kalshi-ticket.png" width="300" alt="Kalshi ticket: $100 pays $154.71, −183 after fees, fee $2.53; to win $100 risk $182.76">
+</p>
 
-Display only: it never places or changes an order. Click the toolbar icon to pick formats and
-fees, turn sites on and off, or set your Polymarket US and ProphetX tiers.
+On an order ticket it shows the real odds and fee from the site's own payout, and **To win $** gives the stake for a target profit.
 
-Only standalone prices get odds (`55%`, `62¢`, `Yes 41¢`, `JAX - 40¢`). Text like `3.5% APY`,
-`(2%)`, `-5.92%` or `$0.21` is left alone.
+| | Board | Ticket |
+|---|---|---|
+| Novig | <img src="docs/novig-board.png" width="380"> | <img src="docs/novig-ticket.png" width="230"> |
+| Polymarket US | <img src="docs/polymarketus-board.png" width="380"> | <img src="docs/polymarketus-ticket.png" width="230"> |
+| ProphetX | <img src="docs/prophetx-board.png" width="380"> | <img src="docs/prophetx-ticket.png" width="230"> |
+
+Also on Robinhood, Fanatics Markets, Crypto.com, OG, Onyx Odds and Polymarket. On DraftKings, Caesars and Betway it shows your max stake.
+
+Display only: it never places or changes an order.
 
 ## Install
 
 1. [Download oddsboom.zip](https://github.com/illgitthat/oddsboom-extension/releases/download/latest/oddsboom.zip) and unzip it.
 2. Open `chrome://extensions` and turn on **Developer mode**.
-3. Click **Load unpacked** and pick the unzipped folder (the one with `manifest.json`).
+3. Click **Load unpacked** and pick the unzipped folder.
+
+<img src="docs/popup.png" width="240" align="right" alt="Settings popup">
+
+## Settings
+
+Click the toolbar icon to pick odds formats, taker / maker / no fees, sites, and your Polymarket US and ProphetX tiers.
+
+<details>
+<summary>Fees</summary>
+
+| Venue | Taker | Maker |
+|---|---|---|
+| Kalshi | 7% × p(1−p) | 1.75% × p(1−p) on series that charge makers |
+| Polymarket US | 11 / 10 / 9 / 6.95% × p(1−p) by 30-day volume | free |
+| Novig | 3% × p(1−p) pregame, 6% live and futures, UFC winners free pregame | free |
+| ProphetX | 2% of winnings, less your tier's fees back | same |
+| Robinhood | 2¢ a contract | same |
+| Fanatics Markets | its per-contract table, up to 2¢ | same |
+| Crypto.com, OG | 7% × p(1−p) | 1.75% × p(1−p) |
+| Onyx Odds | none published | |
+
+</details>
+
+<br clear="right">
 
 ## Develop
 
 ```sh
-node --test   # parsing and odds math
+node --test
 ```
 
-`odds/core.js` holds the parsing, conversions and fee models. `odds/content.js` tags each price's
-element with `data-ob`, and `odds/odds.css` draws the badge with `::after`, so prices get no
-added nodes; the To-win box is the one element it adds, in its own shadow root. `limits/` runs in the page to read the sportsbooks' bet responses.
-
-## Examples (sportsbook limits)
-
-https://github.com/illgitthat/oddsboom-extension/assets/2256474/6b718b39-1b65-461f-833d-c7f2353bada6
-
-https://github.com/illgitthat/oddsboom-extension/assets/2256474/65f42bb6-ab9a-460a-b531-377a5ce8dac4
+`odds/core.js` has the parsing, fee models and odds math. `odds/content.js` tags each price with
+`data-ob` and `odds/odds.css` draws the badge with `::after`; `odds/sites/*.js` hold each site's
+page rules and ticket readers. `limits/` reads the sportsbooks' bet responses.
