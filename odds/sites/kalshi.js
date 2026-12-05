@@ -7,7 +7,9 @@
   const seriesOf = new WeakMap();
 
   function seriesFor(el) {
-    if (seriesOf.has(el)) return seriesOf.get(el);
+    // React reuses nodes across markets, so a cached series holds only on the same page.
+    const hit = seriesOf.get(el);
+    if (hit?.path === location.pathname) return hit.series;
     let series = null;
     // Nearest ancestor that links to exactly one series (a market card).
     for (let a = el.parentElement, i = 0; a && i < 8 && !series; a = a.parentElement, i++) {
@@ -17,7 +19,7 @@
       if (found.size === 1) series = [...found][0];
     }
     series ||= OB.kalshiSeries(location.pathname);
-    seriesOf.set(el, series);
+    seriesOf.set(el, { path: location.pathname, series });
     return series;
   }
 
@@ -56,8 +58,9 @@
     let row = lbl.parentElement;
     for (let i = 0; row && !holdsValue(row); i++) row = i < 2 ? row.parentElement : null;
     const t = row && ticketOf(row);
-    if (t?.side !== "Buy") return null;
+    if (!t) return null;
     const value = row.lastElementChild.firstElementChild || row.lastElementChild;
+    if (t.side !== "Buy") return { row, value };
     const mode = t.root.querySelector('button[aria-haspopup="menu"]')?.textContent.trim();
     const priceEl = t.root.querySelector('button[aria-pressed="true"]');
     const limit = t.root.querySelector('input[aria-label="Limit price"]')?.value;
@@ -66,8 +69,8 @@
       .singleNodeValue?.parentElement.nextElementSibling;
     const dollars = mode === "Dollars";
     const stake = money(dollars ? t.root.querySelector("input")?.value : cost?.textContent);
-    // To win gives a dollar stake at the taker fee, which only fits a market order in dollars.
-    return { row, value, stake, price, priceEl, toWin: dollars && settings().fees !== "maker" };
+    // To win gives a dollar stake, which only fits a market order in dollars: always a taker.
+    return { row, value, stake, price, priceEl, toWin: dollars, order: dollars ? "taker" : undefined };
   }
 
   // A table cell's column heading and its row's first cell.

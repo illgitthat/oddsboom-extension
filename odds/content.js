@@ -86,17 +86,21 @@
   const money = (s) => parseFloat((s || "").replace(/[$,\s]/g, ""));
 
   // Each ticket on the page: its payout label (XPath) and a reader returning the row to put the
-  // To-win box after, the payout element, the stake, the listed price and the price's element
-  // (and payout, the payout text, when the payout element holds none).
+  // To-win box after and the payout element, plus, when the ticket gets a readout, the stake, the
+  // listed price and its element, payout (the payout text, when the element holds none), order
+  // ("taker" for market orders, whatever the fee setting) and toWin: false to skip the box.
   function tickets(xpath, read) {
     const found = document.evaluate(xpath, document.body, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
     for (let i = 0; i < found.snapshotLength; i++) {
       const t = read(found.snapshotItem(i));
       if (!t?.value) continue;
-      const text = settings.fees === "off" ? "" : OB.slip(t.stake, money(t.payout ?? t.value.textContent), t.price, settings, site);
+      const quoted = t.order && settings.fees !== "off" ? { ...settings, fees: t.order } : settings;
+      const text = settings.fees === "off" ? "" : OB.slip(t.stake, money(t.payout ?? t.value.textContent), t.price, quoted, site);
       if (text) t.value.setAttribute(SLIP, text);
       else t.value.removeAttribute(SLIP);
-      if (t.price && t.toWin !== false) toWinBox(t.row, t.price, feeContext?.(t.priceEl), t.value);
+      const box = t.row?.nextElementSibling;
+      if (t.price && t.toWin !== false) toWinBox(t.row, t.price, feeContext?.(t.priceEl), t.value, quoted);
+      else if (box?.tagName === "OB-TOWIN") box.remove();
     }
   }
 
@@ -114,7 +118,7 @@
   const TO_WIN = "toWin";
   let toWin = "";
   cached(TO_WIN, "").then((v) => (toWin = v));
-  function toWinBox(anchor, price, ctx, colorFrom) {
+  function toWinBox(anchor, price, ctx, colorFrom, quoted) {
     let host = anchor.nextElementSibling;
     if (host?.tagName !== "OB-TOWIN") {
       host = document.createElement("ob-towin");
@@ -138,23 +142,24 @@
       host.style.color = getComputedStyle(colorFrom).color;
       anchor.after(host);
     }
-    host.quote = { price, ctx };
+    host.quote = { price, ctx, quoted };
     quoteToWin(host);
   }
   function quoteToWin(host) {
     const profit = parseFloat(host.shadowRoot.querySelector("input").value);
-    const { price, ctx } = host.quote;
+    const { price, ctx, quoted } = host.quote;
     const out = host.shadowRoot.querySelector("output");
-    out.textContent = profit > 0 ? `risk $${OB.stakeToWin(profit, site, price, settings, ctx).toFixed(2)}` : "";
+    out.textContent = profit > 0 ? `risk $${OB.stakeToWin(profit, site, price, quoted, ctx).toFixed(2)}` : "";
   }
 
+  let on = false;
   let ticketQueued = false;
   function queueTicket() {
-    if (!hooks.ticket || ticketQueued) return;
+    if (!on || !hooks.ticket || ticketQueued) return;
     ticketQueued = true;
     requestAnimationFrame(() => {
       ticketQueued = false;
-      hooks.ticket();
+      if (on) hooks.ticket();
     });
   }
 
@@ -212,7 +217,7 @@
 
   function apply(next) {
     settings = next;
-    const on = settings.enabled && settings.sites[site.id] !== false;
+    on = settings.enabled && settings.sites[site.id] !== false;
     observer?.disconnect();
     observer = null;
     clear();

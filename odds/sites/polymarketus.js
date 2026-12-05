@@ -23,7 +23,7 @@
       const price = OB.parse(odds.getAttribute("aria-label").slice(5))?.p;
       const typed = money(input.value);
       const spent = price ? OB.takerCost(money(value.textContent), site, price, settings()) : NaN;
-      return { row, value, stake: Math.abs(spent - typed) < 0.015 ? spent : typed, price, priceEl: odds };
+      return { row, value, stake: Math.abs(spent - typed) < 0.015 ? spent : typed, price, priceEl: odds, order: "taker" };
     }
     const cost = [...box.querySelectorAll("button")].find((b) => b.textContent === "Cost")?.parentElement?.parentElement?.parentElement?.lastElementChild;
     const price = parseFloat(input.value) / 100;

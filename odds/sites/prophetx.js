@@ -11,7 +11,7 @@
     const [cost, payout] = row.querySelectorAll("[data-slot=trade-slip-stake-cell] input");
     if (!payout) return null;
     const priceEl = row.querySelector("[data-slot=trade-slip-price-cell] input");
-    const parsed = priceEl && OB.parse(priceEl.value + priceEl.nextElementSibling?.textContent.trim());
+    const parsed = priceEl && OB.parse(priceEl.value + (priceEl.nextElementSibling?.textContent.trim() ?? ""), true);
     const price = parsed && (parsed.src === "pct" ? exact(parsed.p) : parsed.p);
     return { row, value: row, payout: payout.value, stake: money(cost.value), price, priceEl };
   }

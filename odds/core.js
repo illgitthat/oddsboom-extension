@@ -32,10 +32,10 @@
     return 0.00576 - (p - 0.991) * 0.64;
   }
 
-  // Novig default rates; content.js replaces them with api.novig.us/nbx/v1/fees/config.
+  // Novig default rates; odds/sites/novig.js replaces them with api.novig.us/nbx/v1/fees/config.
   const NOVIG_RATES = { live: 0.06, pre: 0.03, future: 0.06, ufc: 0 };
 
-  // fee(p, x) is the fee per $1 contract at price p. x.mode is "taker" or "maker"; content.js adds
+  // fee(p, x) is the fee per $1 contract at price p. x.mode is "taker" or "maker"; site modules' context() adds
   // page context (x.makerFees on Kalshi, x.novig and the slip's x.order on Novig) and settings (x.pmTier).
   // cut instead is the share of winnings the venue keeps, less back(settings) paid back later.
   const SITES = [
@@ -187,6 +187,7 @@
     if (!(stake > 0) || !(payout > stake)) return "";
     const cut = site?.cut ? cents(site.cut * (payout - stake)) * (1 - (site.back?.(settings) || 0)) : 0;
     const odds = formats(stake / (payout - cut), settings);
+    if (!odds) return "";
     const fee = cut || (price ? stake - payout * price : 0);
     return fee >= 0.005 ? `${odds} after fees · fee $${fee.toFixed(2)}` : odds;
   }
@@ -213,7 +214,7 @@
     const q = allIn(site, p, settings, ctx);
     const exact = ceilCents((profit * q) / (1 - q));
     const round = settings.fees !== "off" && site?.fee && ROUND[site.round];
-    if (!round) return exact;
+    if (!round || profit / (1 - q) > 1e9) return exact;
     const perContract = q - p;
     const cost = (c) => c * p + round(perContract * c);
     for (let c = Math.floor((profit / (1 - q)) * 100) / 100 - 0.05; c < profit / (1 - q) + 1; c = cents(c + 0.01)) {

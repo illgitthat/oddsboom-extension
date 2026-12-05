@@ -153,3 +153,11 @@ test("ProphetX tiers pay back part of the 2% cut", () => {
   // $10 at +101 pays $20.10: a $0.20 cut, 15% of it paid back.
   assert.equal(OB.slip(10, 20.1, 0.4975, gold, site("prophetx")), "−101 after fees · fee $0.17");
 });
+
+test("no ticket readout without an odds format, and huge To-win amounts stay fast", () => {
+  const none = { ...OB.DEFAULTS, american: false };
+  assert.equal(OB.slip(100, 154.71, 0.63, none, site("kalshi")), "");
+  const t = performance.now();
+  assert.ok(OB.stakeToWin(1e14, site("kalshi"), 0.5, OB.DEFAULTS) > 1e14);
+  assert.ok(performance.now() - t < 50);
+});

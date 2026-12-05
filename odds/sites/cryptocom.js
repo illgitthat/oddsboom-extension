@@ -8,7 +8,7 @@
     const n = money(value?.textContent);
     const p = Math.round((money(row?.previousElementSibling?.textContent.replace(/^\D+/, "")) / n) * 100) / 100;
     if (!(n > 0) || !(p > 0 && p < 1)) return null;
-    return { row, value, stake: OB.takerCost(n, site, p, settings()), price: p };
+    return { row, value, stake: OB.takerCost(n, site, p, settings()), price: p, order: "taker" };
   }
 
   return {

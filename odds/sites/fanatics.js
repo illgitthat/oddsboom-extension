@@ -1,5 +1,5 @@
 // Fanatics Markets: badges only on tradable prices, and the order slip.
-(globalThis.OddsboomSites ||= {}).fanatics = ({ OB, site, settings, tickets }) => {
+(globalThis.OddsboomSites ||= {}).fanatics = ({ OB, site, settings, money, tickets }) => {
   // Tradable prices render in odds-value slots; outcome names ("0.4%") and bar labels don't.
   const PRICE = '[data-slot="odds-value"]';
   // Animated numbers keep their value in aria-label; the text holds every digit strip.
@@ -12,7 +12,7 @@
     const priceEl = box?.parentElement?.querySelector(PRICE);
     const p = OB.parse(shown(priceEl))?.p;
     const payout = shown(box?.lastElementChild).split("→").pop();
-    const n = parseFloat(payout.replace(/[$,\s]/g, ""));
+    const n = money(payout);
     if (!p || !(n > 0)) return null;
     return { row: box.parentElement.parentElement, value: box, payout, stake: OB.takerCost(n, site, p, settings()), price: p, priceEl };
   }
