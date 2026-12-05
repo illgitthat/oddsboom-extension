@@ -22,7 +22,7 @@
   box-sizing: border-box;
 }
 body {
-  width: 300px;
+  width: 320px;
   margin: 0;
   background: var(--bg);
   color: var(--fg);
@@ -33,7 +33,7 @@ header {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 12px 14px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--line);
 }
 h1 {
@@ -52,7 +52,7 @@ h2 {
 }
 
 section {
-  padding: 12px 14px;
+  padding: 10px 14px;
   border-bottom: 1px solid var(--line);
 }
 main.off {
@@ -93,7 +93,7 @@ main.off {
 }
 
 .example {
-  margin: 10px 0 0;
+  margin: 8px 0 0;
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
@@ -103,11 +103,30 @@ main.off {
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 4px 0;
+  padding: 3px 0;
   cursor: pointer;
 }
 .row b {
   font-weight: 600;
+}
+.chips.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.chips.grid span {
+  padding: 5px 8px;
+  font-weight: 500;
+  font-size: 12px;
+}
+select {
+  max-width: 55%;
+  padding: 3px 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--chip);
+  color: var(--fg);
+  font: inherit;
+  font-size: 11px;
 }
 small {
   display: block;

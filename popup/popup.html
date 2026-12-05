@@ -28,20 +28,31 @@
       <section>
         <h2>Fees</h2>
         <div class="chips" role="radiogroup" aria-label="Fees">
-          <label><input type="radio" name="fees" value="taker" /><span>Taker</span></label>
-          <label><input type="radio" name="fees" value="maker" /><span>Maker</span></label>
-          <label><input type="radio" name="fees" value="off" /><span>Off</span></label>
+          <label title="Odds after the fee for taking a resting order"><input type="radio" name="fees" value="taker" /><span>Taker</span></label>
+          <label title="Odds for your own resting order filling"><input type="radio" name="fees" value="maker" /><span>Maker</span></label>
+          <label title="Raw prices, no fees"><input type="radio" name="fees" value="off" /><span>Off</span></label>
         </div>
-        <p class="example" id="fees-note"></p>
       </section>
 
       <section>
         <h2>Sites</h2>
-        <div id="sites"></div>
+        <div class="chips grid" id="sites" role="group" aria-label="Sites"></div>
+      </section>
+
+      <section>
+        <h2>Your account</h2>
+        <label class="row">
+          <span title="Taker fee tier by your 30-day taker volume">Polymarket US volume</span>
+          <select id="pmTier"></select>
+        </label>
+        <label class="row">
+          <span>Robinhood Gold</span>
+          <span class="switch"><input type="checkbox" id="rhGold" /><span></span></span>
+        </label>
       </section>
     </main>
 
-    <footer>Sportsbook max-stake limits run on DraftKings, Caesars and Betway.</footer>
+    <footer>Display only, never places orders. Max-stake limits on DraftKings, Caesars, Betway.</footer>
 
     <script src="../odds/core.js"></script>
     <script src="popup.js"></script>

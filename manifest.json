@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Oddsboom",
-  "version": "2.0.0",
-  "description": "See American or decimal odds (fees included) next to every price on Kalshi, Polymarket, ProphetX and Novig, plus max-stake limits on sportsbooks.",
+  "version": "2.1.0",
+  "description": "American or decimal odds, fees included, next to every price on Kalshi, Polymarket, Novig, ProphetX, Robinhood, Fanatics Markets, Crypto.com, OG and Onyx, plus sportsbook max-stake limits.",
   "icons": {
     "16": "icons/icon16.png",
     "32": "icons/icon32.png",
@@ -13,7 +13,9 @@
     "default_popup": "popup/popup.html",
     "default_title": "Oddsboom"
   },
-  "permissions": ["storage"],
+  "permissions": [
+    "storage"
+  ],
   "content_scripts": [
     {
       "matches": [
@@ -26,10 +28,23 @@
         "https://prophetx.co/*",
         "https://*.prophetx.co/*",
         "https://novig.com/*",
-        "https://*.novig.com/*"
+        "https://*.novig.com/*",
+        "https://robinhood.com/*",
+        "https://fanaticsmarkets.com/*",
+        "https://*.fanaticsmarkets.com/*",
+        "https://web.crypto.com/*",
+        "https://og.com/*",
+        "https://*.og.com/*",
+        "https://onyxodds.com/*",
+        "https://*.onyxodds.com/*"
       ],
-      "js": ["odds/core.js", "odds/content.js"],
-      "css": ["odds/odds.css"],
+      "js": [
+        "odds/core.js",
+        "odds/content.js"
+      ],
+      "css": [
+        "odds/odds.css"
+      ],
       "run_at": "document_idle"
     },
     {
@@ -38,13 +53,19 @@
         "https://sportsbook.caesars.com/*",
         "https://sportsbook.draftkings.com/*"
       ],
-      "js": ["limits/fetch.js"],
+      "js": [
+        "limits/fetch.js"
+      ],
       "run_at": "document_start",
       "world": "MAIN"
     },
     {
-      "matches": ["https://*.betway.com/*"],
-      "js": ["limits/xhr.js"],
+      "matches": [
+        "https://*.betway.com/*"
+      ],
+      "js": [
+        "limits/xhr.js"
+      ],
       "run_at": "document_start",
       "world": "MAIN"
     }

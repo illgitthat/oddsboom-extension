@@ -1,4 +1,5 @@
-[data-ob]::after {
+[data-ob]::after,
+[data-ob-slip]::after {
   content: attr(data-ob);
   display: inline-block;
   margin-left: 0.4em;
@@ -34,4 +35,14 @@ html[data-ob-site="kalshi"] div:has(> button [data-ob]) > button {
 html[data-ob-site="kalshi"] button [data-ob]::after {
   margin-left: 0.3em;
   padding: 0.05em 0.25em;
+}
+
+/* Order ticket: after-fee odds and fee on their own line under the payout. */
+[data-ob-slip]::after {
+  content: attr(data-ob-slip);
+  display: block;
+  width: fit-content;
+  margin: 0.3em 0 0 auto;
+  font: 600 12px/1.3 system-ui, sans-serif;
+  letter-spacing: 0;
 }

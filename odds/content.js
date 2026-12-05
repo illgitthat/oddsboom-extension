@@ -8,20 +8,38 @@
 
   const ATTR = "data-ob";
   const STACK = "data-ob-stack";
+  const SLIP = "data-ob-slip"; // after-fee readout on an order ticket
   const SKIP_TAGS = new Set(["SCRIPT", "STYLE", "NOSCRIPT", "TEXTAREA", "INPUT", "SELECT", "OPTION", "TITLE"]);
   // Labels that make a lone percentage something other than a price.
   const CONTEXT_RE = /\b(apy|interest|return|change|fees?|rewards?|vol|volume|24h)\b|in 24 hours/i;
+  // A column of only percentages is a chart axis.
+  const AXIS_RE = /^(?:\s*\d{1,3}%){3,}\s*$/;
   // Cheap pre-filter before touching the element.
   const MAYBE = site.american ? /[%¢]|^\s*[+\-−]\d{3}/ : /[%¢]/;
 
   let settings = OB.DEFAULTS;
   let observer = null;
+  const onPath = () => !site.path || site.path.test(location.pathname);
+
+  // Text a reader sees: animated counters keep a hidden strip of every digit next to the value.
+  const HIDDEN = '[aria-hidden="true"]';
+  function visibleText(el) {
+    if (!el.querySelector(HIDDEN)) return el.textContent;
+    let out = "";
+    const walker = document.createTreeWalker(el, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, (n) =>
+      n.nodeType === Node.ELEMENT_NODE && n.matches(HIDDEN) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT,
+    );
+    for (let n = walker.nextNode(); n; n = walker.nextNode()) if (n.nodeType === Node.TEXT_NODE) out += n.nodeValue;
+    return out;
+  }
 
   function evaluate(el) {
-    if (!el || SKIP_TAGS.has(el.tagName)) return;
-    const parsed = OB.parse(el.textContent, site.american);
+    if (!el || SKIP_TAGS.has(el.tagName) || el instanceof SVGElement || !onPath()) return;
+    const parsed = OB.parse(visibleText(el), site.american);
     let text = "";
-    if (parsed && !inExcludedContext(el)) text = OB.label(parsed, settings, site, feeContext?.(el));
+    if (parsed && !inExcludedContext(el)) {
+      text = hooks.price?.(el, parsed) ?? OB.label(parsed, settings, site, feeContext?.(el));
+    }
     if (text) {
       const prev = el.getAttribute(ATTR);
       if (prev === text) return;
@@ -51,11 +69,23 @@
     return false;
   }
 
+  function inExcludedContext(el) {
+    const parent = el.parentElement;
+    if (!parent) return false;
+    const ctx = parent.childElementCount < 8 ? parent.textContent : "";
+    if (ctx.length < 120 && CONTEXT_RE.test(ctx)) return true;
+    const grand = parent.parentElement;
+    return AXIS_RE.test(ctx) || (!!grand && grand.childElementCount < 12 && AXIS_RE.test(grand.textContent));
+  }
+
   // --- Per-price fee context -------------------------------------------------------------
+
+  const DAY = 864e5;
+  const cached = (key, fallback) =>
+    new Promise((ok) => chrome.storage.local.get(key, (s) => ok(s[key] || fallback)));
 
   // Kalshi charges makers only on some series; look each series up once a day.
   const MAKER_CACHE = "kalshiMakerFees";
-  const DAY = 864e5;
   let makerFees = {}; // series -> [hasMakerFees, fetchedAt]
   const fetching = new Set();
   const seriesOf = new WeakMap();
@@ -94,24 +124,131 @@
     return hit ? hit[0] : false;
   }
 
-  // Novig: find the event's status line ("Live Q2 08:57" or "Today 8:00 PM") in the
-  // nearest ancestor that holds exactly one. Cached per ancestor for 10 s.
+  // Novig: rates from its public fee config, refreshed daily.
+  const NOVIG_CACHE = "novigRates";
+  let novigRates = OB.NOVIG_RATES;
+  async function loadNovigRates() {
+    const hit = await cached(NOVIG_CACHE, null);
+    if (hit) novigRates = hit.rates;
+    if (hit && Date.now() - hit.t < DAY) return;
+    fetch("https://api.novig.us/nbx/v1/fees/config")
+      .then((r) => r.json())
+      .then((config) => {
+        const rates = OB.novigRates(config);
+        if (!rates) return;
+        novigRates = rates;
+        chrome.storage.local.set({ [NOVIG_CACHE]: { rates, t: Date.now() } });
+        refresh();
+      })
+      .catch(() => {});
+  }
+
+  // Novig: the event's status line ("Q2 2:04" or "Today 9:35 PM") in the nearest ancestor that
+  // holds exactly one. No status anywhere above, with Yes/No outcomes, means a futures market.
+  // Cached per ancestor for 10 s.
   const statusOf = new WeakMap();
   function novigEvent(el) {
     const now = Date.now();
+    let yesNo = false;
     for (let a = el.parentElement; a && a !== document.body; a = a.parentElement) {
       let hit = statusOf.get(a);
-      if (!hit || now - hit.t > 1e4) statusOf.set(a, (hit = { t: now, v: OB.novigStatus(a.textContent) }));
-      if (hit.v === "many") return {};
+      if (!hit || now - hit.t > 1e4) {
+        const text = a.textContent;
+        statusOf.set(a, (hit = { t: now, v: OB.novigStatus(text), yn: text.length < 400 && /Yes.*No/s.test(text) }));
+      }
+      yesNo ||= hit.yn;
+      if (hit.v === "many") return yesNo ? "future" : "pre";
       if (hit.v) return hit.v;
     }
-    return {};
+    return "future";
   }
 
   const feeContext = {
     kalshi: (el) => (settings.fees === "maker" ? { makerFees: kalshiMakerFees(kalshiSeries(el)) } : {}),
-    novig: (el) => (settings.fees === "taker" ? novigEvent(el) : {}),
+    novig: (el) => (settings.fees === "taker" ? { novig: novigEvent(el), rates: novigRates } : {}),
   }[site.id];
+
+  // --- Order tickets -----------------------------------------------------------------------
+
+  const money = (s) => parseFloat((s || "").replace(/[$,\s]/g, ""));
+
+  // Kalshi's ticket "Odds 93% chance" already includes the fee, so it gets no badge. The payout
+  // row shows the real after-fee odds and fee from Kalshi's own stake and payout instead.
+  function kalshiTicketPrice(el) {
+    const label = el.previousElementSibling?.textContent.trim();
+    return label === "Odds" ? "" : null;
+  }
+  const PAYOUT_XPATH = '//span[text()="Max payout" or text()="Payout"]';
+  function kalshiTicket() {
+    const found = document.evaluate(PAYOUT_XPATH, document.body, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+    for (let i = 0; i < found.snapshotLength; i++) {
+      const lbl = found.snapshotItem(i);
+      const row = lbl.parentElement?.parentElement?.parentElement;
+      const value = row?.lastElementChild;
+      if (!value || value.childElementCount) continue;
+      const ticket = row.closest("[data-server-markup-identity]") || row.parentElement?.parentElement?.parentElement;
+      const input = ticket?.querySelector("input");
+      const unit = ticket?.textContent.match(/\b(Dollars|Contracts)\b/i)?.[1];
+      const selected = ticket?.querySelector('button[aria-pressed="true"], button[data-state="on"], button[aria-checked="true"]');
+      const price = selected ? OB.parse(selected.textContent.replace(/\s*[+\-−]\d+$/, ""))?.p : null;
+      const stake = /dollar/i.test(unit || "dollars") ? money(input?.value) : NaN;
+      const text = settings.fees === "off" ? "" : OB.slip(stake, money(value.textContent), price, settings);
+      if (text) value.setAttribute(SLIP, text);
+      else value.removeAttribute(SLIP);
+      if (price) toWinBox(row, price, feeContext?.(selected));
+    }
+  }
+
+  // "To win $" box under a ticket: the stake that wins a target profit at the ticket's price,
+  // fees included. Shadow DOM keeps the site's styles and keyboard shortcuts out.
+  const TO_WIN = "toWin";
+  let toWin = "";
+  cached(TO_WIN, "").then((v) => (toWin = v));
+  function toWinBox(anchor, price, ctx) {
+    let host = anchor.nextElementSibling;
+    if (host?.tagName !== "OB-TOWIN") {
+      host = document.createElement("ob-towin");
+      const root = host.attachShadow({ mode: "open" });
+      root.innerHTML = `<style>
+        :host { display: block; margin-top: 8px; font: 500 12px/1.3 system-ui, sans-serif; color: inherit; }
+        label { display: flex; align-items: center; gap: 6px; opacity: 0.85; }
+        input { width: 64px; padding: 3px 6px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+          border-radius: 6px; background: transparent; color: inherit; font: inherit; }
+        output { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+      </style><label>To win $<input inputmode="decimal" placeholder="100" aria-label="Profit to win" /><output></output></label>`;
+      const field = root.querySelector("input");
+      field.value = toWin;
+      field.addEventListener("input", () => {
+        toWin = field.value;
+        chrome.storage.local.set({ [TO_WIN]: toWin });
+        quoteToWin(host);
+      });
+      for (const type of ["keydown", "keyup", "keypress"]) field.addEventListener(type, (e) => e.stopPropagation());
+      anchor.after(host);
+    }
+    host.quote = { price, ctx };
+    quoteToWin(host);
+  }
+  function quoteToWin(host) {
+    const profit = parseFloat(host.shadowRoot.querySelector("input").value);
+    const { price, ctx } = host.quote;
+    const out = host.shadowRoot.querySelector("output");
+    out.textContent = profit > 0 ? `risk $${OB.stakeToWin(profit, site, price, settings, ctx).toFixed(2)}` : "";
+  }
+
+  const hooks = {
+    kalshi: { price: kalshiTicketPrice, ticket: kalshiTicket },
+  }[site.id] || {};
+
+  let ticketQueued = false;
+  function queueTicket() {
+    if (!hooks.ticket || ticketQueued) return;
+    ticketQueued = true;
+    requestAnimationFrame(() => {
+      ticketQueued = false;
+      hooks.ticket();
+    });
+  }
 
   function refresh() {
     for (const el of document.querySelectorAll(`[${ATTR}]`)) evaluate(el);
@@ -119,17 +256,23 @@
 
   // ------------------------------------------------------------------------------------------
 
-  function inExcludedContext(el) {
-    const parent = el.parentElement;
-    if (!parent) return false;
-    const ctx = parent.childElementCount < 8 ? parent.textContent : "";
-    return ctx.length < 120 && CONTEXT_RE.test(ctx);
-  }
-
   function onText(node) {
     const v = node.nodeValue;
-    const el = node.parentElement;
-    if ((v.length <= 20 && MAYBE.test(v)) || el?.hasAttribute(ATTR)) evaluate(el);
+    let el = node.parentElement;
+    if (!el) return;
+    // "53" and a smaller "%" in separate elements: the price is the nearest ancestor holding both.
+    if (/^\s*[%¢]\s*$/.test(v)) {
+      for (let a = el, i = 0; a && i < 4; a = a.parentElement, i++) {
+        if (OB.parse(visibleText(a), site.american)) {
+          el = a;
+          break;
+        }
+      }
+    }
+    if (v.length <= 20 && MAYBE.test(v)) return evaluate(el);
+    // A digit changed inside a price we already tagged.
+    const tagged = el.closest(`[${ATTR}]`);
+    if (tagged) evaluate(tagged);
   }
 
   function scan(root) {
@@ -149,11 +292,14 @@
       // A price element whose text node was swapped out or removed.
       if (m.removedNodes.length && m.target.hasAttribute?.(ATTR)) evaluate(m.target);
     }
+    queueTicket();
   }
 
   function clear() {
     for (const el of document.querySelectorAll(`[${ATTR}]`)) el.removeAttribute(ATTR);
     for (const el of document.querySelectorAll(`[${STACK}]`)) el.removeAttribute(STACK);
+    for (const el of document.querySelectorAll(`[${SLIP}]`)) el.removeAttribute(SLIP);
+    for (const el of document.querySelectorAll("ob-towin")) el.remove();
   }
 
   function apply(next) {
@@ -164,19 +310,19 @@
     clear();
     if (!on) return;
     scan(document.body);
+    queueTicket();
     observer = new MutationObserver(onMutations);
     observer.observe(document.body, { childList: true, subtree: true, characterData: true });
   }
 
+  // Typing a stake changes an input's value, which mutations don't see.
+  if (hooks.ticket) document.addEventListener("input", queueTicket, true);
+
   const load = () => chrome.storage.sync.get(null, (stored) => apply(OB.withDefaults(stored)));
-  if (site.id === "kalshi") {
-    chrome.storage.local.get(MAKER_CACHE, (stored) => {
-      makerFees = stored[MAKER_CACHE] || {};
-      load();
-    });
-  } else {
-    load();
-  }
+  const ready = [];
+  if (site.id === "kalshi") ready.push(cached(MAKER_CACHE, {}).then((m) => (makerFees = m)));
+  if (site.id === "novig") ready.push(loadNovigRates());
+  Promise.all(ready).then(load);
   chrome.storage.onChanged.addListener((_, area) => {
     if (area === "sync") load();
   });
