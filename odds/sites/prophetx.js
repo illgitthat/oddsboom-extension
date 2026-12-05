@@ -16,13 +16,18 @@
     return { row, value: row, payout: payout.value, stake: money(cost.value), price, priceEl };
   }
 
-  // Odds only on prices you can trade at: price buttons, the order book and the slip, not trade
-  // history or rewards.
-  const TRADABLE = "[data-slot=odds-button],[data-slot^=ladder-],[data-slot=trade-slip-shell]";
+  // Odds on prices you can trade at (price buttons, the order book and the slip) and on the
+  // Price column of My Trades, not other trade history or rewards.
+  const TRADABLE = "[data-slot=odds-button],[data-slot^=ladder-],[data-slot=trade-slip-shell],[data-slot=trade-row-price]";
 
   return {
-    price: (el, parsed) =>
-      !el.closest(TRADABLE) ? "" : parsed.src === "pct" ? OB.label({ ...parsed, p: exact(parsed.p) }, settings(), site) : null,
+    price(el, parsed) {
+      if (!el.closest(TRADABLE)) return "";
+      if (parsed.src !== "pct") return null;
+      // A group's "Avg" price is a blend of fills, not one whole-odds price.
+      const avg = el.closest("[data-slot=trade-row-price]")?.textContent.includes("Avg");
+      return OB.label(avg ? parsed : { ...parsed, p: exact(parsed.p) }, settings(), site);
+    },
     ticket: () => tickets('//div[@data-slot="trade-slip-stake-row"]', readTicket),
   };
 };

@@ -20,6 +20,20 @@ jobs:
       - name: "Test"
         run: node --test
 
+      - name: "Check the version was bumped"
+        if: github.event_name == 'pull_request'
+        run: |
+          git fetch -q --depth=1 origin "${{ github.base_ref }}"
+          if git diff --quiet FETCH_HEAD -- manifest.json odds limits popup icons; then
+            echo "No extension changes; no version bump needed."; exit 0
+          fi
+          OLD=$(git show FETCH_HEAD:manifest.json | jq -r '.version')
+          NEW=$(jq -r '.version' manifest.json)
+          if [ "$(printf '%s\n%s\n' "$OLD" "$NEW" | sort -V | tail -1)" != "$NEW" ] || [ "$OLD" = "$NEW" ]; then
+            echo "::error file=manifest.json::Bump \"version\" above $OLD (SemVer, see AGENTS.md)."; exit 1
+          fi
+          echo "Version $OLD -> $NEW"
+
       - name: "Get version from manifest"
         id: version
         run: |
