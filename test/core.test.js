@@ -121,10 +121,16 @@ test("ProphetX slip takes the 2% cut, rounded to the cent, out of its payout", (
 test("ProphetX percentages get the odds they stand for, only where you can trade", () => {
   require("../odds/sites/prophetx.js");
   const hooks = globalThis.OddsboomSites.prophetx({ OB, site: site("prophetx"), settings: () => OB.DEFAULTS });
-  const at = (inside) => ({ closest: () => inside });
+  // An element inside data-slot `slot`, whose cell reads `cell`.
+  const at = (slot, cell = "") => ({
+    closest: (sel) => (slot && sel.includes(`[data-slot=${slot}]`) ? { textContent: cell } : null),
+  });
   // 26.74% is +274 rounded.
-  assert.equal(hooks.price(at(true), OB.parse("26.74%", true)), show("+274", "prophetx"));
+  assert.equal(hooks.price(at("odds-button"), OB.parse("26.74%", true)), show("+274", "prophetx"));
   assert.equal(hooks.price(at(null), OB.parse("10%", true)), "");
+  // My Trades: a fill's price is whole odds too (34.97% is +186); a group's average is taken as shown.
+  assert.equal(hooks.price(at("trade-row-price", "34.97%"), OB.parse("34.97%", true)), show("+186", "prophetx"));
+  assert.equal(hooks.price(at("trade-row-price", "68.55%Avg"), OB.parse("68.55%", true)), show("68.55%", "prophetx"));
 });
 
 test("Fanatics and Crypto.com slips add the fee on top of the contracts' cost", () => {
