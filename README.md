@@ -25,7 +25,7 @@ Display only: it never places or changes an order.
 2. Open `chrome://extensions` and turn on **Developer mode**.
 3. Click **Load unpacked** and pick the unzipped folder.
 
-<img src="https://github.com/illgitthat/oddsboom-extension/assets/2256474/0782fe23-2ee9-4966-b7ec-549bf772ed32" width="640" alt="chrome://extensions with Developer mode on and Load unpacked highlighted">
+<img src="docs/install.png" width="560" alt="chrome://extensions with Developer mode on and Load unpacked highlighted">
 
 <img src="docs/popup.png" width="240" align="right" alt="Settings popup">
 
