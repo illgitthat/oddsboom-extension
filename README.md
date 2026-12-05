@@ -13,9 +13,8 @@ A Chrome extension for people who bet on prediction markets and sportsbooks.
   - Novig: taker 3% × p(1−p) pregame, 6% live and on futures, UFC fights free pregame; makers
     free. Rates come from Novig's public fee config, and live vs pregame from the event's status
     line on the page.
-  - ProphetX: 2% of winnings, taker or maker.
-  - Robinhood: commission 10% × p(1−p) capped at 1¢ (5% with Gold, set in the popup), plus the
-    exchange's 2% × p(1−p).
+  - ProphetX: 2% of winnings, less your tier's fees back (set it in the popup).
+  - Robinhood: 2¢ a contract.
   - Fanatics Markets: its published per-contract table, up to 2¢.
   - Crypto.com and OG: taker 7% × p(1−p), maker 1.75% × p(1−p).
   - Onyx Odds publishes no fees.
@@ -26,7 +25,7 @@ A Chrome extension for people who bet on prediction markets and sportsbooks.
   adjusts the betslip to it (never submits).
 
 Display only: it never places or changes an order. Click the toolbar icon to pick formats and
-fees, turn sites on and off, or set your Polymarket US tier and Robinhood Gold.
+fees, turn sites on and off, or set your Polymarket US and ProphetX tiers.
 
 Only standalone prices get odds (`55%`, `62¢`, `Yes 41¢`, `JAX - 40¢`). Text like `3.5% APY`,
 `(2%)`, `-5.92%` or `$0.21` is left alone.

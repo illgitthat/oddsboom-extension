@@ -1,5 +1,5 @@
 // Kalshi: maker fees per series, and the order ticket.
-(globalThis.OddsboomSites ||= {}).kalshi = ({ OB, settings, money, cached, refresh, tickets, DAY }) => {
+(globalThis.OddsboomSites ||= {}).kalshi = ({ OB, site, settings, money, cached, refresh, tickets, DAY }) => {
   // Kalshi charges makers only on some series; look each series up once a day.
   const MAKER_CACHE = "kalshiMakerFees";
   let makerFees = {}; // series -> [hasMakerFees, fetchedAt]
@@ -40,24 +40,62 @@
     return hit ? hit[0] : false;
   }
 
-  // The ticket: its selected Yes/No button, the dollar amount and Kalshi's fee-inclusive payout.
-  function readTicket(lbl) {
-    const row = lbl.parentElement?.parentElement?.parentElement;
-    const value = row?.lastElementChild;
-    if (!value || value.childElementCount) return null;
-    const ticket = row.closest("[data-server-markup-identity]") || row.parentElement?.parentElement?.parentElement;
-    const unit = ticket?.textContent.match(/\b(Dollars|Contracts)\b/i)?.[1];
-    const priceEl = ticket?.querySelector('button[aria-pressed="true"], button[data-state="on"], button[aria-checked="true"]');
-    const price = priceEl ? OB.parse(priceEl.textContent.replace(/\s*[+\-−]\d+$/, ""))?.p : null;
-    const stake = /dollar/i.test(unit || "dollars") ? money(ticket?.querySelector("input")?.value) : NaN;
-    return { row, value, stake, price, priceEl };
+  // The order ticket around el: the nearest ancestor holding a Buy/Sell tab list.
+  function ticketOf(el) {
+    for (let a = el.parentElement, i = 0; a && i < 12; a = a.parentElement, i++) {
+      const tab = a.querySelector('[role="tablist"] [aria-selected="true"]');
+      if (tab) return /^(Buy|Sell)$/.test(tab.textContent.trim()) ? { root: a, side: tab.textContent.trim() } : null;
+    }
+    return null;
   }
+
+  // The ticket: Kalshi's fee-inclusive payout, the stake that buys it (Dollars: the amount typed;
+  // Shares and Limit: the cost shown) and the listed price (the selected side or the limit).
+  function readTicket(lbl) {
+    const holdsValue = (r) => !r.lastElementChild.contains(lbl) && /^\$/.test(r.lastElementChild.textContent);
+    let row = lbl.parentElement;
+    for (let i = 0; row && !holdsValue(row); i++) row = i < 2 ? row.parentElement : null;
+    const t = row && ticketOf(row);
+    if (t?.side !== "Buy") return null;
+    const value = row.lastElementChild.firstElementChild || row.lastElementChild;
+    const mode = t.root.querySelector('button[aria-haspopup="menu"]')?.textContent.trim();
+    const priceEl = t.root.querySelector('button[aria-pressed="true"]');
+    const limit = t.root.querySelector('input[aria-label="Limit price"]')?.value;
+    const price = mode === "Limit" ? parseFloat(limit) / 100 : priceEl && OB.parse(priceEl.textContent)?.p;
+    const cost = document.evaluate('.//span[text()="Cost"]', t.root, null, XPathResult.FIRST_ORDERED_NODE_TYPE, null)
+      .singleNodeValue?.parentElement.nextElementSibling;
+    const dollars = mode === "Dollars";
+    const stake = money(dollars ? t.root.querySelector("input")?.value : cost?.textContent);
+    // To win gives a dollar stake at the taker fee, which only fits a market order in dollars.
+    return { row, value, stake, price, priceEl, toWin: dollars && settings().fees !== "maker" };
+  }
+
+  // A table cell's column heading and its row's first cell.
+  const column = (el) => {
+    const td = el.closest("td");
+    const head = td?.closest("table").tHead?.rows[0]?.cells[td.cellIndex]?.textContent;
+    return head ? `${head}|${td.parentElement.cells[0].textContent}` : "";
+  };
 
   return {
     ready: cached(MAKER_CACHE, {}).then((m) => (makerFees = m)),
     context: (el) => (settings().fees === "maker" ? { makerFees: chargesMakers(seriesFor(el)) } : {}),
-    // The ticket's "Odds 93% chance" already includes the fee: no badge.
-    price: (el) => (el.previousElementSibling?.textContent.trim() === "Odds" ? "" : null),
+    price(el, parsed) {
+      // Perps, funding rates and prices in social posts aren't contracts you can trade here.
+      if (location.pathname.startsWith("/perps") || el.closest("[data-post-root]")) return "";
+      const label = el.previousElementSibling?.textContent.trim();
+      // The ticket's "Odds 93% chance" already includes the fee; sell prices aren't buy odds.
+      if (label === "Odds" || label === "Sell") return "";
+      if (label === "Average price" && ticketOf(el)?.side === "Sell") return "";
+      // Order book bids: a buy there rests, so only maker odds apply.
+      const row = el.parentElement?.parentElement?.parentElement;
+      if (row?.getAttribute("style")?.includes("green") && settings().fees !== "maker") return "";
+      const col = column(el);
+      if (/^[^|]*Allocation|\|Sold/.test(col)) return "";
+      // Portfolio average prices already include the fees paid.
+      if (/^[^|]*Avg price/.test(col)) return OB.label(parsed, { ...settings(), fees: "off" }, site);
+      return null;
+    },
     ticket: () => tickets('//span[text()="Max payout" or text()="Payout"]', readTicket),
   };
 };

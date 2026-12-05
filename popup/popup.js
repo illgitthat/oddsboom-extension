@@ -14,7 +14,7 @@ function render() {
   for (const input of document.querySelectorAll("[data-format]")) input.checked = settings[input.dataset.format];
   for (const input of document.querySelectorAll("[data-site]")) input.checked = settings.sites[input.dataset.site] !== false;
   $("#pmTier").value = settings.pmTier;
-  $("#rhGold").checked = settings.rhGold;
+  $("#pxTier").value = settings.pxTier;
 
   const kalshi = OB.SITES[0];
   const odds = OB.label({ p: 0.6, src: "cents" }, settings, kalshi, { makerFees: true });
@@ -33,6 +33,9 @@ function build() {
   for (const [id, tier] of Object.entries(OB.PM_TIERS)) {
     $("#pmTier").append(new Option(`${tier.label} · ${+(tier.rate * 100).toFixed(2)}%`, id));
   }
+  for (const [id, tier] of Object.entries(OB.PX_TIERS)) {
+    $("#pxTier").append(new Option(`${tier.label} · ${+(2 * (1 - tier.back)).toFixed(2)}%`, id));
+  }
 }
 
 document.addEventListener("change", (e) => {
@@ -41,7 +44,7 @@ document.addEventListener("change", (e) => {
   else if (t.name === "fees") settings.fees = t.value;
   else if (t.dataset.format) settings[t.dataset.format] = t.checked;
   else if (t.id === "pmTier") settings.pmTier = t.value;
-  else if (t.id === "rhGold") settings.rhGold = t.checked;
+  else if (t.id === "pxTier") settings.pxTier = t.value;
   else if (t.dataset.site) settings.sites = { ...settings.sites, [t.dataset.site]: t.checked };
   else return;
   save();

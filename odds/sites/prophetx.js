@@ -1,2 +1,28 @@
-// prophetx: page-specific hooks (see odds/sites/kalshi.js for the shape).
-(globalThis.OddsboomSites ||= {}).prophetx = () => ({});
+// ProphetX: prices are whole American odds, and the trade slip's payout is before the 2% cut.
+(globalThis.OddsboomSites ||= {}).prophetx = ({ OB, site, money, tickets, settings }) => {
+  // A percentage like "26.74%" is +274 rounded; recover the odds it stands for.
+  function exact(p) {
+    const a = Math.round(p > 0.5 ? (100 * p) / (1 - p) : (100 * (1 - p)) / p);
+    return p > 0.5 ? a / (a + 100) : 100 / (a + 100);
+  }
+
+  // The slip's Cost, Price and Payout fields; the readout and To-win box go under that row.
+  function readTicket(row) {
+    const [cost, payout] = row.querySelectorAll("[data-slot=trade-slip-stake-cell] input");
+    if (!payout) return null;
+    const priceEl = row.querySelector("[data-slot=trade-slip-price-cell] input");
+    const parsed = priceEl && OB.parse(priceEl.value + priceEl.nextElementSibling?.textContent.trim());
+    const price = parsed && (parsed.src === "pct" ? exact(parsed.p) : parsed.p);
+    return { row, value: row, payout: payout.value, stake: money(cost.value), price, priceEl };
+  }
+
+  // Odds only on prices you can trade at: price buttons, the order book and the slip, not trade
+  // history or rewards.
+  const TRADABLE = "[data-slot=odds-button],[data-slot^=ladder-],[data-slot=trade-slip-shell]";
+
+  return {
+    price: (el, parsed) =>
+      !el.closest(TRADABLE) ? "" : parsed.src === "pct" ? OB.label({ ...parsed, p: exact(parsed.p) }, settings(), site) : null,
+    ticket: () => tickets('//div[@data-slot="trade-slip-stake-row"]', readTicket),
+  };
+};

@@ -32,9 +32,8 @@ test("Polymarket US taker fee follows the volume tier", () => {
   assert.equal(show("50%", "polymarketus", maker), "+100");
 });
 
-test("Robinhood Gold halves the commission", () => {
-  assert.equal(show("25¢", "robinhood"), "+279"); // 1¢ cap + 0.38¢ exchange fee
-  assert.equal(show("25¢", "robinhood", { ...OB.DEFAULTS, rhGold: true }), "+280"); // 0.94¢ + 0.38¢
+test("Robinhood charges 2¢ a contract", () => {
+  assert.equal(show("40¢", "robinhood"), "+138"); // 2¢ a contract, as its slip shows
 });
 
 test("maker fees only where the venue charges them", () => {
@@ -97,4 +96,60 @@ test("non-prices are ignored", () => {
 
 test("nothing is shown when it would repeat the site's own price", () => {
   assert.equal(show("40%", "novig", { ...noFees, american: false, implied: true }), "");
+});
+
+test("Polymarket US taker cost matches its ticket", () => {
+  // $10 at 74¢ buys 13.13 contracts with a $0.28 fee; $24 buys 31.52 with $0.67 (tier 1).
+  assert.equal(OB.takerCost(13.13, site("polymarketus"), 0.74, OB.DEFAULTS).toFixed(4), "9.9962");
+  assert.equal(OB.takerCost(31.52, site("polymarketus"), 0.74, OB.DEFAULTS).toFixed(4), "23.9948");
+  // Market orders pay the taker fee whatever the fee setting says.
+  assert.equal(OB.takerCost(10, site("polymarketus"), 0.74, maker).toFixed(2), "7.61");
+  assert.equal(OB.slip(23.9948, 31.52, 0.74, OB.DEFAULTS), "−319 after fees · fee $0.67");
+});
+
+test("ProphetX slip takes the 2% cut, rounded to the cent, out of its payout", () => {
+  const px = site("prophetx");
+  // $10 at −255 pays $13.92: $3.92 won, $0.08 cut. $10 at +101 pays $20.10, $0.20 cut.
+  assert.equal(OB.slip(10, 13.92, null, OB.DEFAULTS, px), "−260 after fees · fee $0.08");
+  assert.equal(OB.slip(10, 20.1, null, OB.DEFAULTS, px), "−101 after fees · fee $0.20");
+  // $2.25 won is charged $0.05.
+  assert.equal(OB.slip(10, 12.25, null, OB.DEFAULTS, px), "−455 after fees · fee $0.05");
+  // $260.21 at −255 pays $362.25, $102.04 won, $100 after the cut.
+  assert.equal(OB.stakeToWin(100, px, 255 / 355, OB.DEFAULTS), 260.21);
+});
+
+test("ProphetX percentages get the odds they stand for, only where you can trade", () => {
+  require("../odds/sites/prophetx.js");
+  const hooks = globalThis.OddsboomSites.prophetx({ OB, site: site("prophetx"), settings: () => OB.DEFAULTS });
+  const at = (inside) => ({ closest: () => inside });
+  // 26.74% is +274 rounded.
+  assert.equal(hooks.price(at(true), OB.parse("26.74%", true)), show("+274", "prophetx"));
+  assert.equal(hooks.price(at(null), OB.parse("10%", true)), "");
+});
+
+test("Fanatics and Crypto.com slips add the fee on top of the contracts' cost", () => {
+  const slipFor = (id, contracts, p) => OB.slip(OB.takerCost(contracts, site(id), p, OB.DEFAULTS), contracts, p, OB.DEFAULTS);
+  // Fanatics: $100 at 56% shows $178.57; the 2¢ a contract fee, $3.57, rounds up to $3.58.
+  assert.equal(slipFor("fanatics", 178.57, 0.56), "−138 after fees · fee $3.58");
+  // $250 at 75% buys 333.30 contracts.
+  assert.equal(slipFor("fanatics", 333.3, 0.75), "−335 after fees · fee $6.67");
+  // Crypto.com: 37 contracts at 59¢ cost $21.83 plus 7%·p(1−p).
+  assert.equal(slipFor("cryptocom", 37, 0.59), "−154 after fees · fee $0.63");
+});
+
+test("Novig UFC fights are free pregame even when the league name runs into other text", () => {
+  assert.equal(OB.novigStatus("Sat10:00 AMR. Bryczekvs.A. Daniyalbekov27.5%73.0%MMATraded:$58,632"), "ufc");
+  assert.equal(OB.novigStatus("Sat10:00 AMEMMA RADUCANU27.5%"), "pre");
+});
+
+test("Novig's slip Take/Make toggle beats the fee setting", () => {
+  assert.equal(show("50%", "novig", OB.DEFAULTS, { novig: "live", order: "maker" }), "+100");
+  assert.equal(show("50%", "novig", maker, { novig: "live", order: "taker" }), "−106");
+});
+
+test("ProphetX tiers pay back part of the 2% cut", () => {
+  const gold = { ...OB.DEFAULTS, pxTier: "gold" };
+  assert.equal(OB.allIn(site("prophetx"), 0.5, gold), 1 / (1 + 0.983)); // 1.7% net
+  // $10 at +101 pays $20.10: a $0.20 cut, 15% of it paid back.
+  assert.equal(OB.slip(10, 20.1, 0.4975, gold, site("prophetx")), "−101 after fees · fee $0.17");
 });

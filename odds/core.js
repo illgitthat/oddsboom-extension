@@ -10,6 +10,18 @@
     t4: { rate: 0.0695, label: "Over $250k or API" },
   };
 
+  // ProphetX Tiers pay back a share of last month's fees (prophethelp.zendesk.com, from 2026-12-01).
+  const PX_TIERS = {
+    starter: { back: 0, label: "Starter" },
+    bronze: { back: 0.05, label: "Bronze" },
+    silver: { back: 0.1, label: "Silver" },
+    gold: { back: 0.15, label: "Gold" },
+    ruby: { back: 0.2, label: "Ruby" },
+    sapphire: { back: 0.25, label: "Sapphire" },
+    diamond: { back: 0.3, label: "Diamond" },
+    prophet: { back: 0.35, label: "Prophet" },
+  };
+
   // Fanatics Markets "Total Trading Fee" per contract (fanaticsmarkets.com/legal/fcm-fee-disclosure).
   function fanaticsFee(p) {
     if (p <= 0.04) return 0.34 * p;
@@ -24,8 +36,8 @@
   const NOVIG_RATES = { live: 0.06, pre: 0.03, future: 0.06, ufc: 0 };
 
   // fee(p, x) is the fee per $1 contract at price p. x.mode is "taker" or "maker"; content.js adds
-  // page context (x.makerFees on Kalshi, x.novig on Novig) and settings (x.pmTier, x.rhGold).
-  // cut instead means the venue keeps that share of winnings.
+  // page context (x.makerFees on Kalshi, x.novig and the slip's x.order on Novig) and settings (x.pmTier).
+  // cut instead is the share of winnings the venue keeps, less back(settings) paid back later.
   const SITES = [
     {
       id: "kalshi",
@@ -47,7 +59,7 @@
       id: "novig",
       label: "Novig",
       host: /(^|\.)novig\.com$/,
-      fee: (p, x) => (x.mode === "maker" ? 0 : (x.rates || NOVIG_RATES)[x.novig || "pre"]) * pq(p),
+      fee: (p, x) => ((x.order || x.mode) === "maker" ? 0 : (x.rates || NOVIG_RATES)[x.novig || "pre"]) * pq(p),
       feeNote: "taker 3% pregame, 6% live and futures; maker free",
       american: true,
     },
@@ -56,7 +68,8 @@
       label: "ProphetX",
       host: /(^|\.)prophetx\.co$/,
       cut: 0.02,
-      feeNote: "2% of winnings",
+      back: (s) => (PX_TIERS[s.pxTier] || PX_TIERS.starter).back,
+      feeNote: "2% of winnings, less your tier's fees back",
       american: true,
     },
     {
@@ -64,9 +77,9 @@
       label: "Robinhood",
       host: /(^|\.)robinhood\.com$/,
       path: /\/prediction-markets/,
-      // Commission k·p(1−p) capped at 1¢, plus Rothera's 2%·p(1−p) exchange fee.
-      fee: (p, x) => Math.min((x.rhGold ? 0.05 : 0.1) * pq(p), 0.01) + 0.02 * pq(p),
-      feeNote: "commission (half with Gold) + exchange fee",
+      // Commission and exchange fee, 2¢ a contract on its web slip at any price.
+      fee: () => 0.02,
+      feeNote: "2¢ a contract",
       round: "ceil",
     },
     {
@@ -103,7 +116,7 @@
     implied: false,
     fees: "taker", // "taker" | "maker" | "off"
     pmTier: "t1",
-    rhGold: false,
+    pxTier: "starter",
     sites: Object.fromEntries(SITES.map((s) => [s.id, true])),
   };
 
@@ -114,9 +127,9 @@
   // All-in price of a contract at p: what you pay per $1 of payout after fees.
   function allIn(site, p, settings, ctx = {}) {
     if (!site || settings.fees === "off") return p;
-    if (site.cut) return 1 / (1 + (1 - site.cut) * (1 / p - 1));
+    if (site.cut) return 1 / (1 + (1 - site.cut * (1 - (site.back?.(settings) || 0))) * (1 / p - 1));
     if (!site.fee) return p;
-    return p + site.fee(p, { ...ctx, mode: settings.fees, pmTier: settings.pmTier, rhGold: settings.rhGold });
+    return p + site.fee(p, { ...ctx, mode: settings.fees, pmTier: settings.pmTier });
   }
 
   // A price must be the whole text of its element (optionally "Yes 55¢", "JAX - 40¢" or
@@ -168,11 +181,13 @@
   }
 
   // Order ticket readout from the site's own stake and payout (its fees and rounding included).
-  // price is the contract's listed price when known, for the fee in dollars.
-  function slip(stake, payout, price, settings) {
+  // price is the contract's listed price when known, for the fee in dollars. Venues with a cut
+  // show the payout before it and round the cut to the cent; tier fees back come off that.
+  function slip(stake, payout, price, settings, site) {
     if (!(stake > 0) || !(payout > stake)) return "";
-    const odds = formats(stake / payout, settings);
-    const fee = price ? stake - payout * price : 0;
+    const cut = site?.cut ? cents(site.cut * (payout - stake)) * (1 - (site.back?.(settings) || 0)) : 0;
+    const odds = formats(stake / (payout - cut), settings);
+    const fee = cut || (price ? stake - payout * price : 0);
     return fee >= 0.005 ? `${odds} after fees · fee $${fee.toFixed(2)}` : odds;
   }
 
@@ -186,6 +201,10 @@
     return (Math.abs(d - 0.5) < 1e-9 ? (f % 2 ? f + 1 : f) : Math.round(c)) / 100;
   }
   const ROUND = { ceil: ceilCents, even: evenCents };
+
+  // What `contracts` cost at listed price p as a taker, the fee rounded the venue's way.
+  const takerCost = (contracts, site, p, settings) =>
+    contracts * p + (ROUND[site.round] || cents)(contracts * (allIn(site, p, { ...settings, fees: "taker" }) - p));
 
   // Stake that wins `profit` at listed price p after fees. Venues that round each order's fee to
   // the cent (site.round) buy whole hundredths of a contract, so search those for the first count
@@ -221,7 +240,7 @@
     const markers = live + (text.match(NOVIG_PRE) || []).length;
     if (markers === 0) return null;
     if (markers > 1) return "many";
-    return live === 1 ? "live" : /\bMMA\b|UFC/.test(text) ? "ufc" : "pre";
+    return live === 1 ? "live" : /(?<![A-Z])MMA(?![a-z])|UFC/.test(text) ? "ufc" : "pre";
   }
 
   // Rates from Novig's fee config: game lines live/pregame, and futures (pregame overrides).
@@ -236,8 +255,8 @@
   }
 
   const api = {
-    SITES, DEFAULTS, PM_TIERS, NOVIG_RATES, withDefaults, siteFor, allIn, parse, label, formats, slip,
-    stakeToWin, toAmerican, toDecimal, toImplied, kalshiSeries, novigStatus, novigRates, fanaticsFee,
+    SITES, DEFAULTS, PM_TIERS, PX_TIERS, NOVIG_RATES, withDefaults, siteFor, allIn, parse, label, formats, slip,
+    stakeToWin, takerCost, toAmerican, toDecimal, toImplied, kalshiSeries, novigStatus, novigRates, fanaticsFee,
   };
   if (typeof module !== "undefined") module.exports = api;
   root.Oddsboom = api;

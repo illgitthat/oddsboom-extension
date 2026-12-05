@@ -86,16 +86,17 @@
   const money = (s) => parseFloat((s || "").replace(/[$,\s]/g, ""));
 
   // Each ticket on the page: its payout label (XPath) and a reader returning the row to put the
-  // To-win box after, the payout element, the stake, the listed price and the price's element.
+  // To-win box after, the payout element, the stake, the listed price and the price's element
+  // (and payout, the payout text, when the payout element holds none).
   function tickets(xpath, read) {
     const found = document.evaluate(xpath, document.body, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
     for (let i = 0; i < found.snapshotLength; i++) {
       const t = read(found.snapshotItem(i));
       if (!t?.value) continue;
-      const text = settings.fees === "off" ? "" : OB.slip(t.stake, money(t.value.textContent), t.price, settings);
+      const text = settings.fees === "off" ? "" : OB.slip(t.stake, money(t.payout ?? t.value.textContent), t.price, settings, site);
       if (text) t.value.setAttribute(SLIP, text);
       else t.value.removeAttribute(SLIP);
-      if (t.price) toWinBox(t.row, t.price, feeContext?.(t.priceEl), t.value);
+      if (t.price && t.toWin !== false) toWinBox(t.row, t.price, feeContext?.(t.priceEl), t.value);
     }
   }
 
