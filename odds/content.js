@@ -178,25 +178,47 @@
     const label = el.previousElementSibling?.textContent.trim();
     return label === "Odds" ? "" : null;
   }
-  const PAYOUT_XPATH = '//span[text()="Max payout" or text()="Payout"]';
-  function kalshiTicket() {
-    const found = document.evaluate(PAYOUT_XPATH, document.body, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
+  // Each ticket on the page: its payout label (XPath) and a reader returning the row to put the
+  // To-win box after, the payout element, the stake, the listed price and the price's element.
+  function tickets(xpath, read) {
+    const found = document.evaluate(xpath, document.body, null, XPathResult.ORDERED_NODE_SNAPSHOT_TYPE, null);
     for (let i = 0; i < found.snapshotLength; i++) {
-      const lbl = found.snapshotItem(i);
-      const row = lbl.parentElement?.parentElement?.parentElement;
-      const value = row?.lastElementChild;
-      if (!value || value.childElementCount) continue;
-      const ticket = row.closest("[data-server-markup-identity]") || row.parentElement?.parentElement?.parentElement;
-      const input = ticket?.querySelector("input");
-      const unit = ticket?.textContent.match(/\b(Dollars|Contracts)\b/i)?.[1];
-      const selected = ticket?.querySelector('button[aria-pressed="true"], button[data-state="on"], button[aria-checked="true"]');
-      const price = selected ? OB.parse(selected.textContent.replace(/\s*[+\-−]\d+$/, ""))?.p : null;
-      const stake = /dollar/i.test(unit || "dollars") ? money(input?.value) : NaN;
-      const text = settings.fees === "off" ? "" : OB.slip(stake, money(value.textContent), price, settings);
-      if (text) value.setAttribute(SLIP, text);
-      else value.removeAttribute(SLIP);
-      if (price) toWinBox(row, price, feeContext?.(selected));
+      const t = read(found.snapshotItem(i));
+      if (!t?.value) continue;
+      const text = settings.fees === "off" ? "" : OB.slip(t.stake, money(t.value.textContent), t.price, settings);
+      if (text) t.value.setAttribute(SLIP, text);
+      else t.value.removeAttribute(SLIP);
+      if (t.price) toWinBox(t.row, t.price, feeContext?.(t.priceEl), t.value);
     }
+  }
+
+  function kalshiTicket(lbl) {
+    const row = lbl.parentElement?.parentElement?.parentElement;
+    const value = row?.lastElementChild;
+    if (!value || value.childElementCount) return null;
+    const ticket = row.closest("[data-server-markup-identity]") || row.parentElement?.parentElement?.parentElement;
+    const unit = ticket?.textContent.match(/\b(Dollars|Contracts)\b/i)?.[1];
+    const priceEl = ticket?.querySelector('button[aria-pressed="true"], button[data-state="on"], button[aria-checked="true"]');
+    const price = priceEl ? OB.parse(priceEl.textContent.replace(/\s*[+\-−]\d+$/, ""))?.p : null;
+    const stake = /dollar/i.test(unit || "dollars") ? money(ticket?.querySelector("input")?.value) : NaN;
+    return { row, value, stake, price, priceEl };
+  }
+
+  // Novig's slip: "$" then the typed amount, and "Payout:" then the fee-inclusive payout.
+  function novigTicket(lbl) {
+    const row = lbl.parentElement?.parentElement;
+    const value = [...(row?.querySelectorAll("div") || [])].find((d) => !d.childElementCount && /^\$[\d,.]+$/.test(d.textContent));
+    let item = row;
+    for (let i = 0; i < 6 && item && !item.querySelector(`[${ATTR}]`); i++) item = item.parentElement;
+    const priceEl = item?.querySelector(`[${ATTR}]`);
+    const dollar = [...(item?.querySelectorAll("div") || [])].find((d) => !d.childElementCount && d.textContent === "$");
+    return {
+      row,
+      value,
+      stake: money(dollar?.parentElement?.nextElementSibling?.textContent),
+      price: priceEl ? OB.parse(priceEl.textContent, true)?.p : null,
+      priceEl,
+    };
   }
 
   // "To win $" box under a ticket: the stake that wins a target profit at the ticket's price,
@@ -204,13 +226,13 @@
   const TO_WIN = "toWin";
   let toWin = "";
   cached(TO_WIN, "").then((v) => (toWin = v));
-  function toWinBox(anchor, price, ctx) {
+  function toWinBox(anchor, price, ctx, colorFrom) {
     let host = anchor.nextElementSibling;
     if (host?.tagName !== "OB-TOWIN") {
       host = document.createElement("ob-towin");
       const root = host.attachShadow({ mode: "open" });
       root.innerHTML = `<style>
-        :host { display: block; margin-top: 8px; font: 500 12px/1.3 system-ui, sans-serif; color: inherit; }
+        :host { display: block; flex: 1 0 100%; align-self: stretch; margin-top: 8px; font: 500 12px/1.3 system-ui, sans-serif; color: inherit; }
         label { display: flex; align-items: center; gap: 6px; opacity: 0.85; }
         input { width: 64px; padding: 3px 6px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
           border-radius: 6px; background: transparent; color: inherit; font: inherit; }
@@ -224,6 +246,8 @@
         quoteToWin(host);
       });
       for (const type of ["keydown", "keyup", "keypress"]) field.addEventListener(type, (e) => e.stopPropagation());
+      // Sites that color each text element leave nothing to inherit; borrow the payout's color.
+      host.style.color = getComputedStyle(colorFrom).color;
       anchor.after(host);
     }
     host.quote = { price, ctx };
@@ -237,7 +261,11 @@
   }
 
   const hooks = {
-    kalshi: { price: kalshiTicketPrice, ticket: kalshiTicket },
+    kalshi: {
+      price: kalshiTicketPrice,
+      ticket: () => tickets('//span[text()="Max payout" or text()="Payout"]', kalshiTicket),
+    },
+    novig: { ticket: () => tickets('//div[text()="Payout:"]', novigTicket) },
   }[site.id] || {};
 
   let ticketQueued = false;
