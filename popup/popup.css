@@ -52,6 +52,9 @@ section {
   padding: 12px 14px;
   border-bottom: 1px solid var(--line);
 }
+section:last-child {
+  border-bottom: 0;
+}
 main.off {
   opacity: 0.45;
   pointer-events: none;
@@ -219,8 +222,3 @@ body:not(.ready) .switch span::after {
   outline-offset: 2px;
 }
 
-footer {
-  padding: 10px 14px 12px;
-  color: var(--muted);
-  font-size: 11px;
-}

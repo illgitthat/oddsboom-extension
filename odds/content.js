@@ -129,7 +129,7 @@
         input { width: 64px; padding: 3px 6px; border: 1px solid color-mix(in srgb, currentColor 25%, transparent);
           border-radius: 6px; background: transparent; color: inherit; font: inherit; }
         output { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; }
-      </style><label>To win $<input inputmode="decimal" placeholder="100" aria-label="Profit to win" /><output></output></label>`;
+      </style><label>To win $<input inputmode="decimal" aria-label="Profit to win" /><output></output></label>`;
       const field = root.querySelector("input");
       field.value = toWin;
       field.addEventListener("input", () => {

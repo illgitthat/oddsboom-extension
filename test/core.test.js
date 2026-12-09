@@ -194,12 +194,15 @@ test("ProphetX slips: limit orders add the fee to Cost, market orders deduct it 
   assert.equal(read(OB.DEFAULTS, market), "−106 after fees · fee $6.08");
   // Gold pays 15% of the fee back.
   assert.equal(read({ ...OB.DEFAULTS, pxTier: "gold" }, market), "−105 after fees · fee $5.17");
+  // A big order walks the book: the slip shows the worst level (51.46%), the fee is on the average fill.
+  const swept = slip({ cost: "$3,000.00", payout: "$5,777.80", shown: "51.46%", note: "Fees are deducted from your cost on this market" });
+  assert.equal(read(OB.DEFAULTS, swept), "−108 after fees · fee $36.09");
   // Limit: $500 at 50.74% buys $985.44 of payout; the fee comes on top.
   const limit = slip({ cost: "$500.00", payout: "$985.44", limit: "50.74", note: "Fees are charged on this market" });
   assert.equal(read(OB.DEFAULTS, limit), "−106 after fees · fee $6.16");
 });
 
-test("ProphetX market slips quote the taker fee even with Maker picked; limit slips follow the setting", () => {
+test("ProphetX market slips leave the price to the readout; limit slips follow the fee setting", () => {
   require("../odds/sites/prophetx.js");
   const hooks = globalThis.OddsboomSites.prophetx({ OB, site: site("prophetx"), settings: () => maker });
   const inSlip = (note) => ({
@@ -209,6 +212,6 @@ test("ProphetX market slips quote the taker fee even with Maker picked; limit sl
         : null,
   });
   const at = OB.parse("50.74%", true);
-  assert.equal(hooks.price(inSlip("Fees are deducted from your cost on this market"), at), show("-103", "prophetx"));
+  assert.equal(hooks.price(inSlip("Fees are deducted from your cost on this market"), at), "");
   assert.equal(hooks.price(inSlip("Fees are charged on this market"), at), show("-103", "prophetx", maker));
 });

@@ -15,7 +15,7 @@ On an order ticket it shows the real odds and fee from the site's own payout, an
 | Polymarket US | <img src="docs/polymarketus-board.png" width="380"> | <img src="docs/polymarketus-ticket.png" width="230"> |
 | ProphetX | <img src="docs/prophetx-board.png" width="380"> | <img src="docs/prophetx-ticket.png" width="230"> |
 
-Also on Robinhood, Fanatics Markets, Crypto.com, OG, Onyx Odds and Polymarket. On DraftKings, Caesars and Betway it shows your max stake.
+Also on Robinhood, Fanatics Markets, Crypto.com, OG, Onyx Odds and Polymarket. On DraftKings and Caesars it shows your max stake.
 
 Display only: it never places or changes an order.
 
