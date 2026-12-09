@@ -34,7 +34,7 @@ function build() {
     $("#pmTier").append(new Option(`${tier.label} · ${+(tier.rate * 100).toFixed(2)}%`, id));
   }
   for (const [id, tier] of Object.entries(OB.PX_TIERS)) {
-    $("#pxTier").append(new Option(`${tier.label} · ${+(2 * (1 - tier.back)).toFixed(2)}%`, id));
+    $("#pxTier").append(new Option(`${tier.label} · ${+(2.5 * (1 - tier.back)).toFixed(3)}%`, id));
   }
 }
 

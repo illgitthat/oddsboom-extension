@@ -41,7 +41,7 @@ Click the toolbar icon to pick odds formats, taker / maker / no fees, sites, and
 | Kalshi | 7% × p(1−p) | 1.75% × p(1−p) on series that charge makers |
 | Polymarket US | 11 / 10 / 9 / 6.95% × p(1−p) by 30-day volume | free |
 | Novig | 3% × p(1−p) pregame, 6% live and futures, UFC winners free pregame | free |
-| ProphetX | 2% of winnings, less your tier's fees back | same |
+| ProphetX | 2.5% × p(1−p), less your tier's fees back | 1% × p(1−p), less your tier's fees back |
 | Robinhood | 2¢ a contract | same |
 | Fanatics Markets | its per-contract table, up to 2¢ | same |
 | Crypto.com, OG | 7% × p(1−p) | 1.75% × p(1−p) |
