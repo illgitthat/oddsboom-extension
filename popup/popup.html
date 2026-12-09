@@ -8,7 +8,7 @@
     <header>
       <img src="../icons/icon32.png" alt="" width="20" height="20" />
       <h1>Oddsboom</h1>
-      <label class="switch" title="Turn odds on or off everywhere">
+      <label class="switch" title="Turn odds on or off everywhere" aria-label="Show odds">
         <input type="checkbox" id="enabled" />
         <span></span>
       </label>
@@ -17,42 +17,45 @@
     <main id="main">
       <section>
         <h2>Show odds as</h2>
-        <div class="chips" role="group" aria-label="Odds formats">
-          <label><input type="checkbox" data-format="american" /><span>American</span></label>
-          <label><input type="checkbox" data-format="decimal" /><span>Decimal</span></label>
-          <label><input type="checkbox" data-format="implied" /><span>Implied %</span></label>
+        <div class="checks" role="group" aria-label="Odds formats">
+          <label><input type="checkbox" data-format="american" /> American</label>
+          <label><input type="checkbox" data-format="decimal" /> Decimal</label>
+          <label><input type="checkbox" data-format="implied" /> Implied %</label>
         </div>
-        <p class="example" id="example"></p>
+        <p class="preview" id="preview">
+          <span class="price">60¢</span><span class="badge" id="previewOdds"></span>
+          <span class="note" id="previewNote"></span>
+        </p>
       </section>
 
       <section>
         <h2>Fees</h2>
-        <div class="chips" role="radiogroup" aria-label="Fees">
-          <label title="Odds after the fee for taking a resting order"><input type="radio" name="fees" value="taker" /><span>Taker</span></label>
-          <label title="Odds for your own resting order filling"><input type="radio" name="fees" value="maker" /><span>Maker</span></label>
-          <label title="Raw prices, no fees"><input type="radio" name="fees" value="off" /><span>Off</span></label>
+        <div class="segmented" role="radiogroup" aria-label="Fees">
+          <label><input type="radio" name="fees" value="taker" /><span>Taker</span></label>
+          <label><input type="radio" name="fees" value="maker" /><span>Maker</span></label>
+          <label><input type="radio" name="fees" value="off" /><span>Off</span></label>
         </div>
+        <p class="note" id="feeNote"></p>
+      </section>
+
+      <section id="tiers">
+        <h2>Fee tiers</h2>
+        <label class="row">
+          <span>Polymarket US</span>
+          <select id="pmTier" title="By your 30-day taker volume"></select>
+        </label>
+        <label class="row">
+          <span>ProphetX</span>
+          <select id="pxTier" title="Tiers pay back part of the fee; the rate after it is shown"></select>
+        </label>
       </section>
 
       <section>
         <h2>Sites</h2>
-        <div class="chips grid" id="sites" role="group" aria-label="Sites"></div>
-      </section>
-
-      <section>
-        <h2>Your account</h2>
-        <label class="row">
-          <span title="By your 30-day taker volume">Polymarket US tier</span>
-          <select id="pmTier"></select>
-        </label>
-        <label class="row">
-          <span title="Tiers pay back part of the fee; the taker rate after it is shown">ProphetX tier</span>
-          <select id="pxTier"></select>
-        </label>
+        <div class="checks grid" id="sites" role="group" aria-label="Sites"></div>
       </section>
     </main>
 
-    <footer>Display only, never places orders. Max-stake limits on DraftKings, Caesars, Betway.</footer>
 
     <script src="../odds/core.js"></script>
     <script src="popup.js"></script>

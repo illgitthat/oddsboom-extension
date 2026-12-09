@@ -167,3 +167,51 @@ test("no ticket readout without an odds format, and huge To-win amounts stay fas
   assert.ok(OB.stakeToWin(1e14, site("kalshi"), 0.5, OB.DEFAULTS) > 1e14);
   assert.ok(performance.now() - t < 50);
 });
+
+test("ProphetX slips: limit orders add the fee to Cost, market orders deduct it from Cost", () => {
+  require("../odds/sites/prophetx.js");
+  const read = (settings, slip) => {
+    let found;
+    const tickets = (_, fn) => (found = fn(slip));
+    globalThis.OddsboomSites.prophetx({ OB, site: site("prophetx"), settings: () => settings, money: (s) => parseFloat(s.replace(/[$,]/g, "")), tickets }).ticket();
+    return found && OB.slip(found.stake, parseFloat(found.payout.replace(/[$,]/g, "")), found.price, settings);
+  };
+  // A fake slip: Cost and Payout inputs, a Price box (limit) or a selection-row price (market), and the footer note.
+  const slip = ({ cost, payout, limit, shown, note }) => {
+    const priceInput = limit && { value: limit, nextElementSibling: { textContent: "%" } };
+    const shell = {
+      querySelector: (sel) =>
+        sel.includes("selection-row") ? { lastElementChild: { textContent: shown } } : sel.includes("disclaimer") ? { textContent: note } : null,
+    };
+    return {
+      querySelectorAll: () => [{ value: cost }, { value: payout }],
+      querySelector: () => priceInput || null,
+      closest: () => shell,
+    };
+  };
+  // Market: $500 at 50.74% (−103) pays $973.45; $493.92 of contracts and a $6.08 fee.
+  const market = slip({ cost: "$500.00", payout: "$973.45", shown: "50.74%", note: "Fees are deducted from your cost on this market" });
+  assert.equal(read(OB.DEFAULTS, market), "−106 after fees · fee $6.08");
+  // Gold pays 15% of the fee back.
+  assert.equal(read({ ...OB.DEFAULTS, pxTier: "gold" }, market), "−105 after fees · fee $5.17");
+  // A big order walks the book: the slip shows the worst level (51.46%), the fee is on the average fill.
+  const swept = slip({ cost: "$3,000.00", payout: "$5,777.80", shown: "51.46%", note: "Fees are deducted from your cost on this market" });
+  assert.equal(read(OB.DEFAULTS, swept), "−108 after fees · fee $36.09");
+  // Limit: $500 at 50.74% buys $985.44 of payout; the fee comes on top.
+  const limit = slip({ cost: "$500.00", payout: "$985.44", limit: "50.74", note: "Fees are charged on this market" });
+  assert.equal(read(OB.DEFAULTS, limit), "−106 after fees · fee $6.16");
+});
+
+test("ProphetX market slips leave the price to the readout; limit slips follow the fee setting", () => {
+  require("../odds/sites/prophetx.js");
+  const hooks = globalThis.OddsboomSites.prophetx({ OB, site: site("prophetx"), settings: () => maker });
+  const inSlip = (note) => ({
+    closest: (sel) =>
+      sel.includes("trade-slip-shell]") || sel === "[data-slot=trade-slip-shell]"
+        ? { querySelector: (q) => (q.includes("disclaimer") ? { textContent: note } : null) }
+        : null,
+  });
+  const at = OB.parse("50.74%", true);
+  assert.equal(hooks.price(inSlip("Fees are deducted from your cost on this market"), at), "");
+  assert.equal(hooks.price(inSlip("Fees are charged on this market"), at), show("-103", "prophetx", maker));
+});
