@@ -90,9 +90,6 @@
       // The ticket's "Odds 93% chance" already includes the fee; sell prices aren't buy odds.
       if (label === "Odds" || label === "Sell") return "";
       if (label === "Average price" && ticketOf(el)?.side === "Sell") return "";
-      // Order book bids: a buy there rests, so only maker odds apply.
-      const row = el.parentElement?.parentElement?.parentElement;
-      if (row?.getAttribute("style")?.includes("green") && settings().fees !== "maker") return "";
       const col = column(el);
       if (/^[^|]*Allocation|\|Sold/.test(col)) return "";
       // Portfolio average prices already include the fees paid.
