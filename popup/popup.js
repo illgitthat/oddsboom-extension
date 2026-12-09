@@ -7,6 +7,13 @@ function save() {
   render();
 }
 
+// What each fee setting does, shown under the picker.
+const FEE_NOTES = {
+  taker: "Odds after the fee for taking a listed price.",
+  maker: "Odds after the fee when your resting order fills. Market orders still show the taker fee.",
+  off: "Listed prices, no fees.",
+};
+
 function render() {
   $("#enabled").checked = settings.enabled;
   $("#main").classList.toggle("off", !settings.enabled);
@@ -18,17 +25,18 @@ function render() {
 
   const kalshi = OB.SITES[0];
   const odds = OB.label({ p: 0.6, src: "cents" }, settings, kalshi, { makerFees: true });
+  $("#feeNote").textContent = FEE_NOTES[settings.fees] || "";
   $("#example").textContent = odds ? `60¢ on Kalshi → ${odds}` : "Pick a format to show odds.";
 }
 
 function build() {
   const sites = $("#sites");
   for (const site of OB.SITES) {
-    const chip = document.createElement("label");
-    chip.title = `Fees: ${site.feeNote}`;
-    chip.innerHTML = `<input type="checkbox" data-site="${site.id}" /><span></span>`;
-    chip.querySelector("span").textContent = site.label;
-    sites.append(chip);
+    const item = document.createElement("label");
+    item.title = `Fees: ${site.feeNote}`;
+    item.innerHTML = `<input type="checkbox" data-site="${site.id}" />`;
+    item.append(` ${site.label}`);
+    sites.append(item);
   }
   for (const [id, tier] of Object.entries(OB.PM_TIERS)) {
     $("#pmTier").append(new Option(`${tier.label} · ${+(tier.rate * 100).toFixed(2)}%`, id));

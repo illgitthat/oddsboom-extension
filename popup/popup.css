@@ -44,15 +44,12 @@ h1 {
 }
 h2 {
   margin: 0 0 8px;
-  font-size: 11px;
+  font-size: 13px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: var(--muted);
 }
 
 section {
-  padding: 10px 14px;
+  padding: 12px 14px;
   border-bottom: 1px solid var(--line);
 }
 main.off {
@@ -60,41 +57,65 @@ main.off {
   pointer-events: none;
 }
 
-.chips {
+input[type="checkbox"] {
+  margin: 0;
+  accent-color: var(--accent);
+}
+.checks {
   display: flex;
+  gap: 16px;
+}
+.checks label {
+  display: flex;
+  align-items: center;
   gap: 6px;
+  cursor: pointer;
 }
-.chips label {
-  flex: 1;
+.checks.grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px 12px;
 }
-.chips input {
-  position: absolute;
-  opacity: 0;
-}
-.chips span {
-  display: block;
-  padding: 6px 0;
+
+.segmented {
+  display: flex;
+  padding: 2px;
   border: 1px solid var(--line);
   border-radius: 8px;
   background: var(--chip);
+}
+.segmented label {
+  flex: 1;
+}
+.segmented input {
+  position: absolute;
+  opacity: 0;
+}
+.segmented span {
+  display: block;
+  padding: 4px 0;
+  border-radius: 6px;
   text-align: center;
-  font-weight: 600;
+  font-weight: 500;
+  color: var(--muted);
   cursor: pointer;
   user-select: none;
 }
-.chips input:checked + span {
-  border-color: var(--accent);
-  background: color-mix(in srgb, var(--accent) 14%, transparent);
-  color: var(--accent);
+.segmented input:checked + span {
+  background: var(--bg);
+  color: var(--fg);
+  font-weight: 600;
+  box-shadow: 0 0 0 1px var(--line);
 }
-.chips input:focus-visible + span {
+.segmented input:focus-visible + span {
   outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
-.example {
+.note {
   margin: 8px 0 0;
   color: var(--muted);
+  font-size: 12px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -106,32 +127,15 @@ main.off {
   padding: 3px 0;
   cursor: pointer;
 }
-.row b {
-  font-weight: 600;
-}
-.chips.grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-}
-.chips.grid span {
-  padding: 5px 8px;
-  font-weight: 500;
-  font-size: 12px;
-}
 select {
-  max-width: 55%;
+  width: 62%;
   padding: 3px 4px;
   border: 1px solid var(--line);
   border-radius: 6px;
   background: var(--chip);
   color: var(--fg);
   font: inherit;
-  font-size: 11px;
-}
-small {
-  display: block;
-  color: var(--muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .switch {
