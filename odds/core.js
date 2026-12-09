@@ -11,6 +11,7 @@
   };
 
   // ProphetX Tiers pay back a share of last month's fees (prophethelp.zendesk.com, from 2026-12-01).
+  const pxBack = (tier) => (PX_TIERS[tier] || PX_TIERS.starter).back;
   const PX_TIERS = {
     starter: { back: 0, label: "Starter" },
     bronze: { back: 0.05, label: "Bronze" },
@@ -36,8 +37,7 @@
   const NOVIG_RATES = { live: 0.06, pre: 0.03, future: 0.06, ufc: 0 };
 
   // fee(p, x) is the fee per $1 contract at price p. x.mode is "taker" or "maker"; site modules' context() adds
-  // page context (x.makerFees on Kalshi, x.novig and the slip's x.order on Novig) and settings (x.pmTier).
-  // cut instead is the share of winnings the venue keeps, less back(settings) paid back later.
+  // page context (x.makerFees on Kalshi, x.novig and the slip's x.order on Novig) and settings (x.pmTier, x.pxTier).
   const SITES = [
     {
       id: "kalshi",
@@ -67,9 +67,9 @@
       id: "prophetx",
       label: "ProphetX",
       host: /(^|\.)prophetx\.co$/,
-      cut: 0.02,
-      back: (s) => (PX_TIERS[s.pxTier] || PX_TIERS.starter).back,
-      feeNote: "2% of winnings, less your tier's fees back",
+      // From 2026-12-09 9am ET (Dean Sisun on X), less the tier's share paid back.
+      fee: (p, x) => (x.mode === "maker" ? 0.01 : 0.025) * pq(p) * (1 - pxBack(x.pxTier)),
+      feeNote: "taker 2.5%·p(1−p); maker 1%; less your tier's fees back",
       american: true,
     },
     {
@@ -127,9 +127,8 @@
   // All-in price of a contract at p: what you pay per $1 of payout after fees.
   function allIn(site, p, settings, ctx = {}) {
     if (!site || settings.fees === "off") return p;
-    if (site.cut) return 1 / (1 + (1 - site.cut * (1 - (site.back?.(settings) || 0))) * (1 / p - 1));
     if (!site.fee) return p;
-    return p + site.fee(p, { ...ctx, mode: settings.fees, pmTier: settings.pmTier });
+    return p + site.fee(p, { ...ctx, mode: settings.fees, pmTier: settings.pmTier, pxTier: settings.pxTier });
   }
 
   // A price must be the whole text of its element (optionally "Yes 55¢", "JAX - 40¢" or
@@ -181,14 +180,12 @@
   }
 
   // Order ticket readout from the site's own stake and payout (its fees and rounding included).
-  // price is the contract's listed price when known, for the fee in dollars. Venues with a cut
-  // show the payout before it and round the cut to the cent; tier fees back come off that.
-  function slip(stake, payout, price, settings, site) {
+  // price is the contract's listed price when known, for the fee in dollars.
+  function slip(stake, payout, price, settings) {
     if (!(stake > 0) || !(payout > stake)) return "";
-    const cut = site?.cut ? cents(site.cut * (payout - stake)) * (1 - (site.back?.(settings) || 0)) : 0;
-    const odds = formats(stake / (payout - cut), settings);
+    const odds = formats(stake / payout, settings);
     if (!odds) return "";
-    const fee = cut || (price ? stake - payout * price : 0);
+    const fee = price ? stake - payout * price : 0;
     return fee >= 0.005 ? `${odds} after fees · fee $${fee.toFixed(2)}` : odds;
   }
 
@@ -256,7 +253,7 @@
   }
 
   const api = {
-    SITES, DEFAULTS, PM_TIERS, PX_TIERS, NOVIG_RATES, withDefaults, siteFor, allIn, parse, label, formats, slip,
+    SITES, DEFAULTS, PM_TIERS, PX_TIERS, pxBack, NOVIG_RATES, withDefaults, siteFor, allIn, parse, label, formats, slip,
     stakeToWin, takerCost, toAmerican, toDecimal, toImplied, kalshiSeries, novigStatus, novigRates, fanaticsFee,
   };
   if (typeof module !== "undefined") module.exports = api;

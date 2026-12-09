@@ -20,7 +20,7 @@ test("prices convert to sportsbook odds", () => {
 
 test("fees make the odds worse", () => {
   assert.equal(show("50¢", "kalshi"), "−107"); // 50¢ + 1.75¢ fee
-  assert.equal(show("50%", "prophetx"), "−102"); // 2% of winnings
+  assert.equal(show("50%", "prophetx"), "−103"); // 50% + 0.625% taker fee
   assert.equal(show("+150", "prophetx", { ...noFees, american: false, implied: true }), "40%");
   assert.equal(show("45%", "fanatics"), "+113"); // flat 2¢ between 20¢ and 80¢
   assert.equal(show("30¢", "og"), "+218"); // 30¢ + 1.47¢
@@ -39,7 +39,7 @@ test("Robinhood charges 2¢ a contract", () => {
 test("maker fees only where the venue charges them", () => {
   assert.equal(show("55¢", "kalshi", maker, { makerFees: true }), "−124"); // 0.0175 maker fee
   assert.equal(show("55¢", "kalshi", maker, { makerFees: false }), "−122");
-  assert.equal(show("50%", "prophetx", maker), "−102"); // commission applies either way
+  assert.equal(show("50%", "prophetx", maker), "−101"); // 1% maker fee
   assert.equal(show("50%", "novig", maker, { novig: "live" }), "+100");
 });
 
@@ -107,15 +107,16 @@ test("Polymarket US taker cost matches its ticket", () => {
   assert.equal(OB.slip(23.9948, 31.52, 0.74, OB.DEFAULTS), "−319 after fees · fee $0.67");
 });
 
-test("ProphetX slip takes the 2% cut, rounded to the cent, out of its payout", () => {
+test("ProphetX charges 2.5% taker, 1% maker × p(1−p) a contract", () => {
   const px = site("prophetx");
-  // $10 at −255 pays $13.92: $3.92 won, $0.08 cut. $10 at +101 pays $20.10, $0.20 cut.
-  assert.equal(OB.slip(10, 13.92, null, OB.DEFAULTS, px), "−260 after fees · fee $0.08");
-  assert.equal(OB.slip(10, 20.1, null, OB.DEFAULTS, px), "−101 after fees · fee $0.20");
-  // $2.25 won is charged $0.05.
-  assert.equal(OB.slip(10, 12.25, null, OB.DEFAULTS, px), "−455 after fees · fee $0.05");
-  // $260.21 at −255 pays $362.25, $102.04 won, $100 after the cut.
-  assert.equal(OB.stakeToWin(100, px, 255 / 355, OB.DEFAULTS), 260.21);
+  assert.equal(OB.allIn(px, 0.5, OB.DEFAULTS), 0.5 + 0.025 * 0.25);
+  assert.equal(OB.allIn(px, 0.5, maker), 0.5 + 0.01 * 0.25);
+  assert.equal(show("+100", "prophetx"), "−103");
+  assert.equal(show("+100", "prophetx", maker), "−101");
+  // $10 at −255 buys 13.92 contracts; the fee, 2.5% × p(1−p) each, comes on top.
+  const p = 255 / 355;
+  const fee = 13.92 * 0.025 * p * (1 - p);
+  assert.equal(OB.slip(10 + fee, 13.92, p, OB.DEFAULTS), "−262 after fees · fee $0.07");
 });
 
 test("ProphetX percentages get the odds they stand for, only where you can trade", () => {
@@ -153,11 +154,10 @@ test("Novig's slip Take/Make toggle beats the fee setting", () => {
   assert.equal(show("50%", "novig", maker, { novig: "live", order: "taker" }), "−106");
 });
 
-test("ProphetX tiers pay back part of the 2% cut", () => {
+test("ProphetX tiers pay back part of the fee", () => {
   const gold = { ...OB.DEFAULTS, pxTier: "gold" };
-  assert.equal(OB.allIn(site("prophetx"), 0.5, gold), 1 / (1 + 0.983)); // 1.7% net
-  // $10 at +101 pays $20.10: a $0.20 cut, 15% of it paid back.
-  assert.equal(OB.slip(10, 20.1, 0.4975, gold, site("prophetx")), "−101 after fees · fee $0.17");
+  assert.equal(OB.allIn(site("prophetx"), 0.5, gold), 0.5 + 0.025 * 0.25 * 0.85);
+  assert.equal(OB.allIn(site("prophetx"), 0.5, { ...maker, pxTier: "gold" }), 0.5 + 0.01 * 0.25 * 0.85);
 });
 
 test("no ticket readout without an odds format, and huge To-win amounts stay fast", () => {

@@ -1,4 +1,4 @@
-// ProphetX: prices are whole American odds, and the trade slip's payout is before the 2% cut.
+// ProphetX: prices are whole American odds, and the trade slip's Cost is before the fee.
 (globalThis.OddsboomSites ||= {}).prophetx = ({ OB, site, money, tickets, settings }) => {
   // A percentage like "26.74%" is +274 rounded; recover the odds it stands for.
   function exact(p) {
@@ -13,7 +13,9 @@
     const priceEl = row.querySelector("[data-slot=trade-slip-price-cell] input");
     const parsed = priceEl && OB.parse(priceEl.value + (priceEl.nextElementSibling?.textContent.trim() ?? ""), true);
     const price = parsed && (parsed.src === "pct" ? exact(parsed.p) : parsed.p);
-    return { row, value: row, payout: payout.value, stake: money(cost.value), price, priceEl };
+    // The payout is the contracts bought; the fee (by the fee setting and tier) comes on top of their cost.
+    const fee = price ? money(payout.value) * (OB.allIn(site, price, settings()) - price) : 0;
+    return { row, value: row, payout: payout.value, stake: money(cost.value) + (fee || 0), price, priceEl };
   }
 
   // Odds on prices you can trade at (price buttons, the order book and the slip) and on the
