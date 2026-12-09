@@ -23,10 +23,19 @@ function render() {
   $("#pmTier").value = settings.pmTier;
   $("#pxTier").value = settings.pxTier;
 
-  const kalshi = OB.SITES[0];
-  const odds = OB.label({ p: 0.6, src: "cents" }, settings, kalshi, { makerFees: true });
   $("#feeNote").textContent = FEE_NOTES[settings.fees] || "";
-  $("#example").textContent = odds ? `60¢ on Kalshi → ${odds}` : "Pick a format to show odds.";
+  $("#tiers").classList.toggle("off", settings.fees === "off");
+
+  // A 60¢ Kalshi contract as it would look on the page.
+  const kalshi = OB.SITES[0];
+  const odds = OB.formats(OB.allIn(kalshi, 0.6, settings, { makerFees: true }), settings);
+  $("#preview").classList.toggle("empty", !odds);
+  $("#previewOdds").textContent = odds;
+  $("#previewNote").textContent = !odds
+    ? "Pick a format to show odds."
+    : settings.fees === "off"
+      ? "Kalshi, no fee"
+      : `Kalshi, after the ${settings.fees} fee`;
 }
 
 function build() {
@@ -62,4 +71,5 @@ build();
 chrome.storage.sync.get(null, (stored) => {
   settings = OB.withDefaults(stored);
   render();
+  requestAnimationFrame(() => document.body.classList.add("ready"));
 });

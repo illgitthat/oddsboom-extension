@@ -112,6 +112,38 @@ input[type="checkbox"] {
   outline-offset: 1px;
 }
 
+.preview {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 10px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+.preview .price {
+  font-weight: 600;
+}
+/* Same look as the badge on the page. */
+.preview .badge {
+  padding: 0.1em 0.35em;
+  border-radius: 0.35em;
+  background: color-mix(in srgb, currentColor 12%, transparent);
+  font-size: 0.82em;
+  font-weight: 600;
+}
+.preview .note {
+  margin: 0 0 0 4px;
+}
+.preview.empty .price,
+.preview.empty .badge {
+  display: none;
+}
+.preview.empty .note {
+  margin: 0;
+}
+#tiers.off {
+  opacity: 0.45;
+}
+
 .note {
   margin: 8px 0 0;
   color: var(--muted);
@@ -170,6 +202,11 @@ select {
   background: #fff;
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
   transition: transform 0.15s;
+}
+/* No slide when the popup opens and settings load. */
+body:not(.ready) .switch span,
+body:not(.ready) .switch span::after {
+  transition: none;
 }
 .switch input:checked + span {
   background: var(--accent);

@@ -8,7 +8,7 @@
     <header>
       <img src="../icons/icon32.png" alt="" width="20" height="20" />
       <h1>Oddsboom</h1>
-      <label class="switch" title="Turn odds on or off everywhere">
+      <label class="switch" title="Turn odds on or off everywhere" aria-label="Show odds">
         <input type="checkbox" id="enabled" />
         <span></span>
       </label>
@@ -22,7 +22,10 @@
           <label><input type="checkbox" data-format="decimal" /> Decimal</label>
           <label><input type="checkbox" data-format="implied" /> Implied %</label>
         </div>
-        <p class="note" id="example"></p>
+        <p class="preview" id="preview">
+          <span class="price">60¢</span><span class="badge" id="previewOdds"></span>
+          <span class="note" id="previewNote"></span>
+        </p>
       </section>
 
       <section>
@@ -35,7 +38,7 @@
         <p class="note" id="feeNote"></p>
       </section>
 
-      <section>
+      <section id="tiers">
         <h2>Fee tiers</h2>
         <label class="row">
           <span>Polymarket US</span>
@@ -53,7 +56,7 @@
       </section>
     </main>
 
-    <footer>Display only, never places orders. Max-stake limits on DraftKings, Caesars, Betway.</footer>
+    <footer>Never places orders. Also shows max stakes on DraftKings, Caesars and Betway.</footer>
 
     <script src="../odds/core.js"></script>
     <script src="popup.js"></script>
