@@ -14,6 +14,18 @@
       </label>
     </header>
 
+    <aside id="update" hidden>
+      <p class="update-head">
+        <span><strong id="updateTitle"></strong><br /><span class="note" id="updateCurrent"></span></span>
+        <a id="updateDownload" class="button" target="_blank" rel="noopener">Download</a>
+      </p>
+      <details id="updateNotesWrap">
+        <summary>What's new</summary>
+        <ul id="updateNotes"></ul>
+      </details>
+      <p class="note">Unzip over your Oddsboom folder, then reload it in <code>chrome://extensions</code>.</p>
+    </aside>
+
     <main id="main">
       <section>
         <h2>Show odds as</h2>
@@ -58,6 +70,7 @@
 
 
     <script src="../odds/core.js"></script>
+    <script src="../update/check.js"></script>
     <script src="popup.js"></script>
   </body>
 </html>
