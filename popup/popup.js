@@ -79,7 +79,6 @@ function showUpdate(update) {
   $("#updateTitle").textContent = `v${update.latest} is available`;
   $("#updateCurrent").textContent = `You have v${current}`;
   $("#updateDownload").href = update.download;
-  $("#updateReleases").href = update.url;
   const list = $("#updateNotes");
   list.replaceChildren();
   for (const note of update.notes) {

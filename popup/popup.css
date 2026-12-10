@@ -274,9 +274,6 @@ body:not(.ready) .switch span::after {
   font-size: 12px;
   white-space: pre-line;
 }
-#update a:not(.button) {
-  color: var(--accent);
-}
 #update code {
   font-size: 11px;
 }
