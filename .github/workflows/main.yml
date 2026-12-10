@@ -20,11 +20,11 @@ jobs:
       - name: "Test"
         run: node --test
 
-      - name: "Check the version was bumped"
+      - name: "Check the version was bumped and has changelog notes"
         if: github.event_name == 'pull_request'
         run: |
           git fetch -q --depth=1 origin "${{ github.base_ref }}"
-          if git diff --quiet FETCH_HEAD -- manifest.json odds limits popup icons; then
+          if git diff --quiet FETCH_HEAD -- manifest.json odds limits popup icons update; then
             echo "No extension changes; no version bump needed."; exit 0
           fi
           OLD=$(git show FETCH_HEAD:manifest.json | jq -r '.version')
@@ -32,33 +32,44 @@ jobs:
           if [ "$(printf '%s\n%s\n' "$OLD" "$NEW" | sort -V | tail -1)" != "$NEW" ] || [ "$OLD" = "$NEW" ]; then
             echo "::error file=manifest.json::Bump \"version\" above $OLD (SemVer, see AGENTS.md)."; exit 1
           fi
+          if ! node scripts/changelog.js notes "$NEW" > /dev/null; then
+            echo "::error file=CHANGELOG.md::Add a \"## $NEW — YYYY-MM-DD\" section (see AGENTS.md)."; exit 1
+          fi
           echo "Version $OLD -> $NEW"
 
-      - name: "Get version from manifest"
-        id: version
+      - name: "Package extension"
+        if: github.event_name == 'push'
+        run: zip -r oddsboom.zip manifest.json odds limits popup icons update
+
+      - name: "Release"
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           VERSION=$(jq -r '.version' manifest.json)
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          node scripts/changelog.js notes "$VERSION" > notes.md || echo "No changelog notes for $VERSION." > notes.md
 
-      - name: "Package extension"
-        run: zip -r oddsboom.zip manifest.json odds limits popup icons
+          # Numbered release: create once, or refresh its zip and notes on a re-run.
+          if gh release view "v$VERSION" > /dev/null 2>&1; then
+            gh release upload "v$VERSION" oddsboom.zip --clobber
+            gh release edit "v$VERSION" --notes-file notes.md
+          else
+            gh release create "v$VERSION" oddsboom.zip --target "$GITHUB_SHA" --title "v$VERSION" --notes-file notes.md --latest
+          fi
 
-      - uses: "marvinpinto/action-automatic-releases@latest"
+          # "latest" keeps the README's download link stable; move it to this commit.
+          gh release delete latest --cleanup-tag --yes 2> /dev/null || true
+          gh release create latest oddsboom.zip --target "$GITHUB_SHA" --title "v$VERSION" --notes-file notes.md --latest=false
+
+      - name: "Sync older release notes from CHANGELOG.md"
         if: github.event_name == 'push'
-        with:
-          repo_token: "${{ secrets.GITHUB_TOKEN }}"
-          automatic_release_tag: "latest"
-          prerelease: false
-          title: "v${{ steps.version.outputs.version }}"
-          files: |
-            oddsboom.zip
-
-      - uses: "marvinpinto/action-automatic-releases@latest"
-        if: github.event_name == 'push'
-        with:
-          repo_token: "${{ secrets.GITHUB_TOKEN }}"
-          automatic_release_tag: "v${{ steps.version.outputs.version }}"
-          prerelease: false
-          title: "v${{ steps.version.outputs.version }}"
-          files: |
-            oddsboom.zip
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          VERSION=$(jq -r '.version' manifest.json)
+          for v in $(node scripts/changelog.js versions); do
+            [ "$v" = "$VERSION" ] && continue
+            gh release view "v$v" > /dev/null 2>&1 || continue
+            node scripts/changelog.js notes "$v" > old.md
+            gh release edit "v$v" --notes-file old.md
+          done

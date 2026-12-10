@@ -67,6 +67,46 @@ document.addEventListener("change", (e) => {
   save();
 });
 
+// Update banner: the background worker stores the last check; ask for a new one if it is old.
+const STALE_MS = 60 * 60 * 1000;
+
+function showUpdate(update) {
+  const U = globalThis.OddsboomUpdate;
+  const current = chrome.runtime.getManifest().version;
+  const newer = update && update.latest && update.current === current && U.compareVersions(update.latest, current) > 0;
+  $("#update").hidden = !newer;
+  if (!newer) return;
+  $("#updateTitle").textContent = `v${update.latest} is available`;
+  $("#updateCurrent").textContent = `You have v${current}`;
+  $("#updateDownload").href = update.download;
+  $("#updateReleases").href = update.url;
+  const list = $("#updateNotes");
+  list.replaceChildren();
+  for (const note of update.notes) {
+    const item = document.createElement("li");
+    const title = document.createElement("strong");
+    title.textContent = note.title;
+    item.append(title);
+    if (note.body) {
+      const body = document.createElement("p");
+      body.textContent = note.body;
+      item.append(body);
+    }
+    list.append(item);
+  }
+  $("#updateNotesWrap").hidden = !update.notes.length;
+}
+
+chrome.storage.local.get("update", ({ update }) => {
+  showUpdate(update);
+  const current = chrome.runtime.getManifest().version;
+  if (!update || update.current !== current || Date.now() - update.checkedAt > STALE_MS) {
+    chrome.runtime.sendMessage("check-update", (fresh) => {
+      if (!chrome.runtime.lastError) showUpdate(fresh);
+    });
+  }
+});
+
 build();
 chrome.storage.sync.get(null, (stored) => {
   settings = OB.withDefaults(stored);

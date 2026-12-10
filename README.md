@@ -27,6 +27,12 @@ Display only: it never places or changes an order.
 
 <img src="docs/install.png" width="560" alt="chrome://extensions with Developer mode on and Load unpacked highlighted">
 
+<img src="docs/update-notice.png" width="240" align="right" alt="Popup with an update notice: v2.5.0 is available, what's new and a Download button">
+
+**Updates:** Oddsboom checks GitHub every 12 hours. When a new version is out, the toolbar icon shows **NEW** and the popup lists what changed ([CHANGELOG](CHANGELOG.md)) with a download link. Unzip it over the same folder and click ↻ on Oddsboom in `chrome://extensions`. Your settings stay.
+
+<br clear="right">
+
 <img src="docs/popup.png" width="240" align="right" alt="Settings popup">
 
 ## Settings
@@ -59,4 +65,4 @@ node --test
 
 `odds/core.js` has the parsing, fee models and odds math. `odds/content.js` tags each price with
 `data-ob` and `odds/odds.css` draws the badge with `::after`; `odds/sites/*.js` hold each site's
-page rules and ticket readers. `limits/` reads the sportsbooks' bet responses.
+page rules and ticket readers. `limits/` reads the sportsbooks' bet responses. `update/` checks GitHub releases for a newer version.

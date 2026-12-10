@@ -222,3 +222,61 @@ body:not(.ready) .switch span::after {
   outline-offset: 2px;
 }
 
+
+/* Update banner */
+#update {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--accent) 10%, var(--bg));
+}
+#update[hidden] {
+  display: none;
+}
+.update-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+}
+.button {
+  flex: none;
+  padding: 3px 10px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  text-decoration: none;
+}
+#update details {
+  margin-top: 6px;
+}
+#update summary {
+  cursor: pointer;
+  font-weight: 500;
+}
+#update ul {
+  max-height: 180px;
+  overflow-y: auto;
+  margin: 6px 0 0;
+  padding: 0 0 0 14px;
+  list-style: none;
+}
+#updateCurrent {
+  margin: 0;
+}
+#update li + li {
+  margin-top: 6px;
+}
+#update li p {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: pre-line;
+}
+#update a:not(.button) {
+  color: var(--accent);
+}
+#update code {
+  font-size: 11px;
+}
